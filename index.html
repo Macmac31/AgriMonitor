@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AgriMonitor – Farm Management</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Farm monitoring dashboard: weather, crop guide, farm records, alerts, reports and farm map.">
+<meta name="theme-color" content="#0a6b47">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AgriMonitor">
+<style>
+:root{
+  --bg:#f5f9f2;--card:#fff;--green:#0a6b47;--green-2:#e8f2e8;--green-3:#f0f7ed;
+  --text:#1a2e24;--muted:#66756b;--line:#dee8de;--amber-bg:#fcf2d4;--amber:#a66614;
+  --blue-bg:#e3effa;--blue:#1d5a8f;--red:#b3261e;--red-bg:#fbe5e3;
+  --sab:env(safe-area-inset-bottom,0px);--sat:env(safe-area-inset-top,0px);
+  --font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.4;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+
+.app{display:grid;grid-template-columns:240px 1fr;min-height:100%}
+/* sidebar */
+.side{background:#fff;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:24px 14px 20px;border-right:1px solid var(--line);overflow-y:auto}
+.brand{display:flex;gap:12px;align-items:center;padding:0 10px 0}
+.logo{width:42px;height:42px;border-radius:10px;background:var(--green);color:#fff;font-weight:700;font-size:22px;display:grid;place-items:center;flex:none}
+.brand b{display:block;font-size:19px;line-height:1.2}
+.brand small{display:block;font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.04em}
+.cap{font-size:11px;font-weight:700;color:var(--muted);padding:0 10px;margin:38px 0 12px;letter-spacing:.04em}
+.nav{display:flex;flex-direction:column;gap:8px}
+.nav a{display:block;padding:14px 16px;border-radius:9px;font-weight:700;font-size:14px;background:#fff;transition:background .15s}
+.nav a:hover{background:var(--green-3)}
+.nav a.on{background:var(--green-2);color:var(--green)}
+.help{margin-top:34px;background:var(--green-3);border-radius:12px;padding:16px 14px}
+.help b{display:block;margin-bottom:8px}
+.help p{font-size:12px;color:var(--muted)}
+.acct{margin-top:auto;padding:24px 10px 0;display:block;text-align:left;background:none;border:0;cursor:pointer;width:100%}
+.acct b{display:block;font-size:13px}.acct span{font-size:11px;color:var(--muted)}
+.install{margin:14px 10px 0}
+
+/* main */
+.main{min-width:0;display:flex;flex-direction:column}
+.top{background:#fff;min-height:82px;padding:14px 34px;display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;padding-top:calc(14px + var(--sat))}
+.top .t{flex:1;min-width:0}
+.top h1{font-size:24px;line-height:1.2}
+.top p{font-size:13px;color:var(--muted)}
+.badge{background:var(--green-2);color:var(--green);font-weight:700;font-size:12px;padding:12px 15px;border-radius:10px;white-space:nowrap}
+.burger{display:none;width:42px;height:42px;border-radius:10px;border:0;background:var(--green-2);color:var(--green);font-size:20px;cursor:pointer}
+.content{padding:24px 34px 40px;max-width:1240px;width:100%}
+.view{animation:fade .2s ease}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* shared bits */
+.card{background:var(--card);border-radius:12px;padding:20px;box-shadow:0 1px 0 rgba(10,107,71,.04)}
+.card h2{font-size:17px}
+.sub{font-size:12px;color:var(--muted);margin-top:4px}
+.grid{display:grid;gap:20px}
+.g4{grid-template-columns:repeat(4,1fr)}
+.g2{grid-template-columns:1fr 1fr}
+.g-7-5{grid-template-columns:1.7fr 1fr}
+.stat{padding:16px}
+.stat span{color:var(--muted);font-size:13px}
+.stat b{display:block;color:var(--green);font-size:26px;margin-top:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;cursor:pointer;background:var(--green);color:#fff;font-weight:700;font-size:12px;padding:8px 14px;border-radius:8px;transition:filter .15s,transform .05s}
+.btn:hover{filter:brightness(1.1)}.btn:active{transform:scale(.98)}
+.btn.soft{background:var(--green-2);color:var(--green)}
+.btn.lg{font-size:14px;padding:13px 22px;border-radius:9px;min-height:44px}
+.btn.block{width:260px;max-width:100%}
+.pill{display:inline-block;background:var(--green-2);color:var(--green);font-weight:700;font-size:11px;padding:7px 12px;border-radius:14px}
+.pill.sm{font-size:10px;padding:2px 8px;border-radius:9px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.list>.item{padding:14px 0;border-bottom:1px solid var(--line)}
+.list>.item:last-child{border:0}
+.list b{font-size:14px}
+.mt{margin-top:20px}.mt-s{margin-top:12px}
+h3.sec{font-size:15px;margin:26px 0 12px}
+.greet h2{font-size:22px}.greet p{font-size:12px;color:var(--muted);margin:6px 0 22px}
+.banner{background:var(--amber-bg);border-radius:12px;padding:18px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.banner b{display:block;font-size:15px;margin-bottom:8px}
+.banner p{font-size:13px}
+.good{color:var(--green)}.warn{color:var(--amber)}
+/* bars */
+.bars{display:grid;gap:20px;margin-top:22px}
+.bar{display:grid;grid-template-columns:90px 1fr;align-items:center;gap:10px;font-size:12px}
+.track{height:12px;border-radius:6px;background:var(--green-2);overflow:hidden}
+.track i{display:block;height:100%;background:var(--green);border-radius:6px;transition:width .6s ease}
+/* weather */
+.now{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.now .big{font-size:51px;font-weight:700;color:var(--green);line-height:1.1;margin:4px 0}
+.sun{width:46px;height:46px;border-radius:50%;background:var(--amber-bg);display:grid;place-items:center;font-size:24px}
+.fc{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:20px}
+.fc div{background:var(--green-3);border-radius:10px;padding:12px;text-align:center}
+.fc b{display:block;font-size:16px;margin:2px 0}
+.fc small{color:var(--muted)}
+.reco{display:flex;gap:12px;padding:13px;margin-bottom:14px;align-items:flex-start;text-align:left;width:100%;border:0;cursor:pointer;background:#fff;border-radius:12px}
+.reco .ic{width:40px;height:40px;border-radius:10px;background:var(--green-2);display:grid;place-items:center;font-size:18px;flex:none}
+.reco b{display:block;font-size:14px}
+.reco p{font-size:13px;color:var(--muted);margin:5px 0}
+.reco em{font-style:normal;font-size:12px;font-weight:700;color:var(--green)}
+/* forms */
+.field{display:block;width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;min-height:44px}
+.field:focus{border-color:var(--green);outline:0;box-shadow:0 0 0 3px rgba(10,107,71,.15)}
+label.l{display:block;font-weight:700;font-size:13px;margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 14px;font-weight:700;font-size:13px;cursor:pointer;min-height:40px}
+.chip[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+/* crop */
+.crop{display:block;width:100%;text-align:left;background:#fff;border:0;border-radius:12px;padding:15px;margin-bottom:14px;cursor:pointer}
+.crop:hover{box-shadow:0 2px 10px rgba(10,107,71,.12)}
+.crop h4{font-size:16px}
+.crop p{font-size:13px;color:var(--muted);margin-top:6px}
+.kv{margin-bottom:12px}.kv small{display:block;color:var(--muted);font-size:12px}.kv b{font-size:15px}
+/* records / alerts */
+.rec{display:flex;justify-content:space-between;gap:12px;background:#fff;border-radius:12px;padding:15px;margin-bottom:14px}
+.rec b{display:block}.rec span{color:var(--muted);font-size:13px}
+.al{background:#fff;border-radius:12px;padding:15px;margin-bottom:14px;display:block;width:100%;text-align:left;border:0;cursor:pointer;border-left:4px solid var(--green)}
+.al.WARNING{border-left-color:var(--amber);background:#fffaf0}
+.al.REMINDER{border-left-color:var(--blue)}
+.al .meta{display:flex;justify-content:space-between;font-size:11px;font-weight:700;color:var(--muted)}
+.al .WARNING-t{color:var(--amber)}.al .REMINDER-t{color:var(--blue)}.al .TIP-t{color:var(--green)}
+.al h4{font-size:16px;margin:6px 0}
+.al p{font-size:13px;color:var(--muted)}
+/* reports */
+.rain{display:flex;align-items:flex-end;gap:10px;height:130px;margin-top:20px}
+.rain div{flex:1;text-align:center;font-size:11px;color:var(--muted);display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
+.rain i{display:block;width:27px;max-width:60%;background:var(--green);border-radius:6px;margin-bottom:6px;transition:height .6s ease}
+.rain b{font-size:10px;color:var(--text)}
+.rep{display:flex;align-items:center;justify-content:space-between;background:#fff;border-radius:12px;padding:13px;margin-bottom:14px;gap:12px}
+.rep b{display:block;font-size:14px}.rep span{font-size:12px;color:var(--muted)}
+.note{background:var(--amber-bg);border-radius:10px;padding:13px;font-size:13px}
+/* map */
+.map{border-radius:12px;overflow:hidden;background:#dcebd2;border:1px solid var(--line)}
+.map svg{display:block;width:100%;height:auto}
+.plot{display:flex;align-items:center;gap:14px;background:#fff;border-radius:12px;padding:12px 14px;margin-bottom:12px;width:100%;border:0;text-align:left;cursor:pointer}
+.plot .n{width:30px;height:30px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.plot b{display:block}.plot span{font-size:12px;color:var(--muted)}
+.plot .go{margin-left:auto;color:var(--green);font-weight:700;font-size:12px}
+.api{background:var(--green-3);border:1px dashed #b9d3bd;border-radius:10px;padding:12px;margin-top:14px}
+.api b{font-size:12px}.api span{display:block;font-size:11px;color:var(--muted);margin-top:4px}
+.toast{position:fixed;left:50%;bottom:calc(24px + var(--sab));transform:translate(-50%,20px);background:var(--text);color:#fff;padding:12px 18px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:90vw}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.offline{display:none;background:var(--amber-bg);color:var(--amber);font-size:12px;font-weight:700;text-align:center;padding:6px}
+body.off .offline{display:block}
+.scrim{display:none}
+
+
+/* ===== animations ===== */
+.logo{background:none;border-radius:11px;overflow:visible;box-shadow:0 4px 12px rgba(10,107,71,.3);font-size:0}
+.mark{display:block;width:100%;height:100%;border-radius:22%}
+.m-sun{transform-origin:380px 146px;animation:sunpulse 3.2s ease-in-out infinite}
+.m-sprout{transform-origin:256px 430px;animation:sway 4.5s ease-in-out 1.4s infinite}
+.m-l1{transform-origin:256px 330px;animation:leaf .7s cubic-bezier(.2,1.4,.4,1) .45s both}
+.m-l2{transform-origin:256px 292px;animation:leaf .7s cubic-bezier(.2,1.4,.4,1) .7s both}
+.m-stem{stroke-dasharray:170;animation:stem .6s ease-out both}
+@keyframes leaf{from{transform:scale(0) rotate(-20deg)}to{transform:none}}
+@keyframes stem{from{stroke-dashoffset:170}to{stroke-dashoffset:0}}
+@keyframes sway{0%,100%{transform:rotate(-2.5deg)}50%{transform:rotate(2.5deg)}}
+@keyframes sunpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+.brand .logo:hover .m-sprout{animation-duration:.8s}
+
+.splash{position:fixed;inset:0;z-index:200;background:radial-gradient(circle at 50% 40%,#12875c,#064d33 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#fff;transition:opacity .5s ease,visibility .5s,transform .5s}
+.splash.hide{opacity:0;visibility:hidden;transform:scale(1.06)}
+.splash .mark{width:112px;height:112px;border-radius:26px;box-shadow:0 18px 50px rgba(0,0,0,.35);animation:pop .7s cubic-bezier(.2,1.3,.4,1) both}
+.splash b{font-size:28px;margin-top:18px;animation:rise .6s .5s both}
+.splash small{font-size:11px;letter-spacing:.2em;font-weight:700;opacity:.75;animation:rise .6s .65s both}
+.splash .lb{width:120px;height:4px;border-radius:2px;background:rgba(255,255,255,.2);margin-top:26px;overflow:hidden}
+.splash .lb i{display:block;height:100%;background:#fff;border-radius:2px;animation:load 1.1s ease-in-out .3s both}
+@keyframes pop{from{transform:scale(.4) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:.95;transform:none}}
+@keyframes load{from{width:0}to{width:100%}}
+
+/* staggered entrance */
+.view .st{opacity:0;animation:enter .55s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(var(--i,0)*55ms)}
+@keyframes enter{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:none}}
+.top h1,.top p{animation:slidein .45s ease both}
+.top p{animation-delay:.07s}
+@keyframes slidein{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+
+/* hover / press life */
+.card,.crop,.reco,.al,.rec,.rep,.plot{transition:transform .2s ease,box-shadow .2s ease}
+.card:hover,.crop:hover,.reco:hover,.al:hover,.rec:hover,.rep:hover,.plot:hover{transform:translateY(-3px);box-shadow:0 10px 26px rgba(10,107,71,.13)}
+.crop:active,.reco:active,.al:active,.plot:active{transform:scale(.985)}
+.nav a{position:relative;overflow:hidden;transition:background .2s,padding-left .2s,color .2s}
+.nav a:hover{padding-left:22px}
+.nav a.on::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:4px;border-radius:0 4px 4px 0;background:var(--green);animation:grow .35s ease both}
+@keyframes grow{from{transform:scaleY(0)}to{transform:none}}
+.reco .ic{transition:transform .3s}.reco:hover .ic{transform:rotate(-8deg) scale(1.12)}
+.reco em::after,.go::after{content:" →";display:inline-block;transition:transform .2s}
+.reco:hover em::after{transform:translateX(5px)}
+.btn{position:relative;overflow:hidden}
+.btn:hover{transform:translateY(-1px);box-shadow:0 6px 14px rgba(10,107,71,.25)}
+.ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.45);transform:scale(0);animation:rip .6s ease-out forwards;pointer-events:none}
+.btn.soft .ripple{background:rgba(10,107,71,.25)}
+@keyframes rip{to{transform:scale(4);opacity:0}}
+.chip{transition:background .2s,color .2s,transform .15s,border-color .2s}
+.chip:hover{transform:translateY(-2px)}
+.chip[aria-pressed=true]{animation:chip .3s cubic-bezier(.2,1.5,.4,1)}
+@keyframes chip{from{transform:scale(.9)}to{transform:none}}
+
+/* weather */
+.sun{animation:float 4s ease-in-out infinite;position:relative}
+.sun::before{content:"";position:absolute;inset:-8px;border-radius:50%;border:2px dashed rgba(255,190,50,.5);animation:spin 14s linear infinite}
+.cloud{display:inline-block;animation:float 3.6s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.drops{display:inline-flex;gap:3px;vertical-align:middle;margin-left:4px}
+.drops i{width:3px;height:9px;border-radius:2px;background:#4a90c8;opacity:0;animation:drop 1.2s ease-in infinite}
+.drops i:nth-child(2){animation-delay:.3s}.drops i:nth-child(3){animation-delay:.6s}
+@keyframes drop{0%{transform:translateY(-6px);opacity:0}30%{opacity:1}100%{transform:translateY(8px);opacity:0}}
+.fc div{transition:transform .2s,background .2s}.fc div:hover{transform:translateY(-4px);background:var(--green-2)}
+
+/* alerts */
+.banner{position:relative;overflow:hidden}
+.banner::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);transform:translateX(-120%);animation:shine 4.5s ease-in-out 1.5s infinite;pointer-events:none}
+@keyframes shine{to{transform:translateX(120%)}}
+.al.WARNING{animation:warn 2.6s ease-in-out infinite}
+@keyframes warn{0%,100%{box-shadow:0 0 0 0 rgba(166,102,20,.0)}50%{box-shadow:0 0 0 6px rgba(166,102,20,.12)}}
+.pill{animation:pillin .5s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes pillin{from{transform:scale(.7);opacity:0}to{transform:none;opacity:1}}
+
+/* map */
+.mk circle.pulse{fill:#0a6b47;opacity:.35;transform-box:fill-box;transform-origin:center;animation:ring 2s ease-out infinite}
+.mk{cursor:pointer;transition:transform .2s;transform-box:fill-box;transform-origin:center bottom}
+.mk:hover{transform:scale(1.15)}
+.mk.drop{animation:mdrop .7s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes ring{from{transform:scale(1);opacity:.5}to{transform:scale(2.4);opacity:0}}
+@keyframes mdrop{from{transform:translateY(-40px);opacity:0}to{transform:none;opacity:1}}
+#plots rect{transition:stroke .2s,filter .2s;animation:plotin .6s ease both}
+#plots rect:nth-child(2){animation-delay:.1s}#plots rect:nth-child(3){animation-delay:.2s}#plots rect:nth-child(4){animation-delay:.3s}
+@keyframes plotin{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+#plots rect{transform-box:fill-box;transform-origin:center}
+
+/* bars grow */
+.track i{width:0}
+.rain i{height:0;transition-timing-function:cubic-bezier(.2,.9,.3,1.2)}
+.rain i{transition-duration:.9s}
+.track i{transition-duration:1s}
+.install:not([hidden]){animation:pillin .5s both,wob 2.4s 1s ease-in-out infinite}
+@keyframes wob{0%,100%{transform:none}8%{transform:rotate(-3deg)}16%{transform:rotate(3deg)}24%{transform:none}}
+.toast{transition:.35s cubic-bezier(.2,1.4,.4,1)}
+@media (prefers-reduced-motion:reduce){.fab::before{display:none}.splash{display:none}.view .st{opacity:1}.track i,.rain i{transition:none}.mk circle.pulse,.banner::after{display:none}}
+
+
+/* ===== AI assistant ===== */
+.tag{display:inline-block;margin-left:6px;font-size:9px;font-weight:700;letter-spacing:.06em;color:#fff;background:linear-gradient(135deg,#22b57c,#0a6b47);border-radius:6px;padding:2px 6px;vertical-align:middle}
+.fab{position:fixed;right:22px;bottom:calc(22px + var(--sab));z-index:35;display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,#22b57c,#0a6b47);color:#fff;border-radius:30px;padding:14px 20px 14px 16px;font-weight:700;box-shadow:0 10px 28px rgba(10,107,71,.4);transition:transform .2s,box-shadow .2s;animation:fabin .6s cubic-bezier(.2,1.5,.4,1) 2.2s both}
+.fab:hover{transform:translateY(-3px) scale(1.04);box-shadow:0 14px 34px rgba(10,107,71,.5)}
+.fab span{font-size:18px;animation:twinkle 2.4s ease-in-out infinite}
+.fab::before{content:"";position:absolute;inset:0;border-radius:30px;border:2px solid #22b57c;animation:fabring 2.4s ease-out infinite;pointer-events:none}
+body.on-chat .fab{display:none}
+@keyframes fabin{from{transform:translateY(80px) scale(.6);opacity:0}to{transform:none;opacity:1}}
+@keyframes fabring{from{transform:scale(1);opacity:.7}to{transform:scale(1.35,1.7);opacity:0}}
+@keyframes twinkle{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.25) rotate(18deg)}}
+body.on-chat .content{padding-bottom:20px}
+.chatbox{display:flex;flex-direction:column;height:calc(100dvh - 82px - 44px);min-height:420px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 20px rgba(10,107,71,.08)}
+.chead{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);background:linear-gradient(135deg,#f0f7ed,#fff)}
+.cav,.av{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#22b57c,#0a6b47);display:grid;place-items:center;font-size:20px;flex:none;box-shadow:0 4px 10px rgba(10,107,71,.25)}
+.chead b{display:block;font-size:15px}
+.chead small{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:#2fbf71;animation:blink 2s infinite}
+.dot.off{background:#d99a2b;animation:none}
+@keyframes blink{50%{opacity:.35}}
+.cact{margin-left:auto;display:flex;gap:6px}
+.cact button{width:38px;height:38px;border:0;border-radius:10px;background:var(--green-2);cursor:pointer;font-size:16px;transition:transform .2s,background .2s}
+.cact button:hover{transform:rotate(12deg) scale(1.08);background:#d6ebd6}
+.msgs{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:14px;background:linear-gradient(#fbfdf9,#f5f9f2);scroll-behavior:smooth;overscroll-behavior:contain}
+.msg{display:flex;gap:10px;max-width:86%;animation:msgin .35s cubic-bezier(.2,1.2,.4,1) both}
+.msg.user{align-self:flex-end;flex-direction:row-reverse}
+.msg .av{width:32px;height:32px;border-radius:10px;font-size:16px;align-self:flex-end}
+.msg.user .av{display:none}
+.bub{padding:11px 15px;border-radius:16px;font-size:14px;line-height:1.55;word-break:break-word;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.msg.bot .bub{background:#fff;border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.user .bub{background:linear-gradient(135deg,#12875c,#0a6b47);color:#fff;border-bottom-right-radius:4px}
+.bub p{margin:0 0 8px}.bub p:last-child,.bub ul:last-child,.bub ol:last-child{margin-bottom:0}
+.bub ul,.bub ol{margin:0 0 8px;padding-left:20px}.bub li{margin:3px 0}
+.bub em{color:var(--muted);font-size:12px}
+.bub.cur::after{content:"";display:inline-block;width:7px;height:15px;margin-left:2px;background:var(--green);vertical-align:-2px;border-radius:2px;animation:blink .8s infinite}
+@keyframes msgin{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+.dots{display:inline-flex;gap:5px;padding:4px 2px}
+.dots i{width:8px;height:8px;border-radius:50%;background:#7fb99a;animation:bounce 1.1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-6px);opacity:1}}
+.sugs{display:flex;gap:8px;overflow-x:auto;padding:10px 18px 2px;scrollbar-width:none;background:#fff}
+.sugs::-webkit-scrollbar{display:none}
+.sugs button{flex:none;border:1px solid var(--line);background:var(--green-3);color:var(--green);font-weight:700;font-size:12px;padding:8px 13px;border-radius:18px;cursor:pointer;white-space:nowrap;transition:transform .15s,background .2s}
+.sugs button:hover{background:var(--green-2);transform:translateY(-2px)}
+.comp{display:flex;align-items:flex-end;gap:8px;padding:12px 14px calc(12px + var(--sab)*0);background:#fff}
+.comp textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:14px;padding:12px 14px;max-height:130px;line-height:1.4;background:var(--green-3);transition:border-color .2s,box-shadow .2s,background .2s}
+.comp textarea:focus{outline:0;border-color:var(--green);background:#fff;box-shadow:0 0 0 3px rgba(10,107,71,.14)}
+.comp button{width:46px;height:46px;border:0;border-radius:14px;cursor:pointer;font-size:18px;flex:none;transition:transform .15s,filter .2s}
+.comp .send{background:linear-gradient(135deg,#22b57c,#0a6b47);color:#fff}
+.comp .send:hover{transform:scale(1.07) rotate(-8deg)}
+.comp .send.stop{background:#b3261e}
+.comp .mic{background:var(--green-2)}
+.comp .mic.rec{background:#fbe5e3;animation:micp 1s infinite}
+@keyframes micp{50%{box-shadow:0 0 0 8px rgba(179,38,30,.15)}}
+.comp button:disabled{opacity:.5;cursor:not-allowed}
+.dlg{border:0;border-radius:18px;padding:24px;width:min(92vw,460px);box-shadow:0 30px 80px rgba(0,0,0,.35);color:var(--text)}
+.dlg::backdrop{background:rgba(6,40,26,.5);backdrop-filter:blur(3px)}
+.dlg[open]{animation:pop2 .3s cubic-bezier(.2,1.3,.4,1)}
+@keyframes pop2{from{opacity:0;transform:scale(.9) translateY(10px)}to{opacity:1;transform:none}}
+.dlg h3{font-size:18px;margin-bottom:6px}.dlg .l{margin-top:14px}
+.dlg .acts{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+@media (max-width:900px){.chatbox{height:calc(100dvh - 64px - 36px);border-radius:14px}.msg{max-width:94%}.fab em{display:none}.fab{padding:16px}}
+
+
+/* ===== charts ===== */
+.grid>*{min-width:0}
+.cc:hover{transform:none;box-shadow:0 6px 20px rgba(10,107,71,.1)}
+.chw{margin-top:14px}
+.ch{width:100%;min-width:0}
+.ch svg{display:block;margin:0 auto;max-width:100%;overflow:visible}
+.ch text{font-family:inherit;font-size:11px;fill:var(--muted)}
+.ch .tv{font-weight:700;fill:var(--text);font-size:10.5px}
+.ch .gl{stroke:#e2ebe2;stroke-dasharray:3 4}
+.ch .ax{stroke:#cfdccf}
+.ch .hv{fill:transparent;cursor:crosshair}
+.ch .hv:hover{fill:rgba(10,107,71,.07)}
+.ch .bar{transition:filter .2s}.ch .hv:hover~.bars .bar{filter:none}
+.ch .pt{stroke:#fff;stroke-width:2;transition:r .15s}
+.ch .seg{cursor:pointer;transition:opacity .2s,stroke-width .2s}
+.ch svg:hover .seg{opacity:.55}.ch svg .seg:hover{opacity:1;stroke-width:24}
+.stat .ch{margin-top:10px;height:34px}
+.lgd{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;margin-top:10px;font-size:12px;color:var(--muted)}
+.lgd span{display:inline-flex;align-items:center;gap:6px}
+.lgd i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.dn{display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap}
+.dn ul{list-style:none;padding:0;display:grid;gap:9px;font-size:13px;min-width:140px}
+.dn li{display:flex;align-items:center;gap:8px}
+.dn li i{width:11px;height:11px;border-radius:4px;flex:none}
+.dn li b{margin-left:auto;padding-left:12px}.dn li small{color:var(--muted);font-size:11px;width:34px;text-align:right}
+.dn .cb{font-size:24px;font-weight:700;fill:var(--text)}.dn .cs{font-size:11px}
+.rd{display:flex;flex-direction:column;align-items:center}
+.gbg{fill:none;stroke:var(--green-2);stroke-width:14;stroke-linecap:round}
+.gv{fill:none;stroke-width:14;stroke-linecap:round}
+.gw .ch text.gn{font-size:26px;font-weight:700;fill:var(--text)}
+.gw{text-align:center}.gw h2{font-size:14px;color:var(--muted);font-weight:600}
+.hb{display:grid;gap:14px}
+.hbr{display:grid;grid-template-columns:92px 1fr auto;align-items:center;gap:12px;font-size:12px;cursor:default}
+.hbr b{min-width:52px;text-align:right;font-size:12px}
+.hb .track{position:relative;height:14px}
+.hb .track i{width:var(--w);margin-left:var(--m,0);transform-origin:left;border-radius:7px;animation:growx .9s cubic-bezier(.2,.9,.3,1.1) both;animation-delay:calc(var(--i,0)*90ms)}
+@keyframes growx{from{transform:scaleX(0)}}
+.stg{display:flex;gap:4px;margin-top:4px}
+.sg{position:relative;min-width:0;padding:30px 0 0;animation:growx .8s cubic-bezier(.2,.9,.3,1.1) both;animation-delay:calc(var(--i)*120ms);transform-origin:left;cursor:default}
+.sg::before{content:"";position:absolute;left:0;right:0;top:0;height:22px;border-radius:7px;background:var(--c)}
+.sg:first-child::before{border-radius:11px 7px 7px 11px}.sg:last-child::before{border-radius:7px 11px 11px 7px}
+.sg b{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sg small{color:var(--muted);font-size:11px}
+.stgt{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:12px}
+.tip{position:fixed;left:0;top:0;z-index:300;background:#12281f;color:#fff;font-size:12px;line-height:1.5;padding:8px 11px;border-radius:9px;pointer-events:none;opacity:0;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity .12s;white-space:nowrap}
+.tip.on{opacity:1}.tip i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}.tip b{display:block;margin-bottom:2px}
+/* chart animation (only on first draw) */
+.an .ln{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.4s ease forwards}
+.an .ar{opacity:0;animation:fadein .9s .7s forwards}
+.an .pt{opacity:0;animation:fadein .35s forwards;animation-delay:calc(var(--i)*70ms + .9s)}
+.an .bar{transform-box:fill-box;transform-origin:bottom;animation:growy .9s cubic-bezier(.2,.9,.3,1.1) both;animation-delay:calc(var(--i)*55ms)}
+.an .tv{opacity:0;animation:fadein .4s forwards;animation-delay:calc(var(--i)*55ms + .7s)}
+.an .seg{animation:seg 1s cubic-bezier(.3,.8,.3,1) both;animation-delay:calc(var(--i)*120ms)}
+.an .gv{animation:gv 1.3s cubic-bezier(.3,.8,.3,1) both}
+.an .cell{transform-box:fill-box;transform-origin:center;animation:pop .45s both;animation-delay:calc(var(--i)*14ms)}
+.an .rp{animation:rad 1s cubic-bezier(.3,.9,.3,1.1) both}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes fadein{to{opacity:1}}
+@keyframes growy{from{transform:scaleY(0)}}
+@keyframes seg{from{stroke-dasharray:0 var(--c)}}
+@keyframes gv{from{stroke-dasharray:0 100}}
+@keyframes pop{from{transform:scale(0);opacity:0}}
+@keyframes rad{from{transform:scale(0);opacity:0}}
+@media (max-width:560px){.hbr{grid-template-columns:70px 1fr auto}}
+
+/* responsive */
+@media (max-width:1100px){.g4{grid-template-columns:repeat(2,1fr)}.g-7-5,.g2{grid-template-columns:1fr}}
+@media (max-width:900px){
+  .app{grid-template-columns:1fr}
+  .side{position:fixed;inset:0 auto 0 0;width:270px;z-index:40;transform:translateX(-100%);transition:transform .25s;height:100%;padding-top:calc(24px + var(--sat));padding-bottom:calc(20px + var(--sab))}
+  body.open .side{transform:none;box-shadow:0 0 40px rgba(0,0,0,.25)}
+  body.open .scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:30}
+  .burger{display:block}
+  .top{padding:12px 16px;padding-top:calc(12px + var(--sat));min-height:64px}
+  .top h1{font-size:19px}.top p{font-size:12px}
+  .badge{display:none}
+  .content{padding:18px 16px calc(40px + var(--sab))}
+}
+@media (max-width:560px){
+  .g4{grid-template-columns:1fr 1fr;gap:12px}
+  .banner{flex-direction:column;align-items:flex-start}
+  .fc{grid-template-columns:repeat(2,1fr)}
+  .now .big{font-size:42px}
+  .btn.block{width:100%}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media print{.side,.top .burger,.btn,.scrim{display:none!important}.app{display:block}}
+</style>
+</head>
+<body>
+<div class="splash" id="splash"><div id="splashmark"></div><b>AgriMonitor</b><small>FARM MANAGEMENT</small><div class="lb"><i></i></div></div>
+<div class="offline" id="offline">You’re offline – showing saved data</div>
+<div class="app">
+  <aside class="side" id="side" aria-label="Main navigation">
+    <div class="brand"><div class="logo" id="logo"></div><div><b>AgriMonitor</b><small>FARM MANAGEMENT</small></div></div>
+    <div class="cap">MENU</div>
+    <nav class="nav" id="nav"></nav>
+    <div class="help"><b>Need help?</b><p>Contact your local agriculture officer for advice on crops and farm activities.</p></div>
+    <button class="btn soft install" id="install" hidden>Install app</button>
+    <button class="acct" data-go="/admin" title="Administration"><b>Farmer account</b><span>Farm owner</span></button>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <div class="main">
+    <header class="top">
+      <button class="burger" id="burger" aria-label="Open menu">☰</button>
+      <div class="t"><h1 id="title"></h1><p id="subtitle"></p></div>
+      <div class="badge" id="badge">My farm · Farm dashboard</div>
+    </header>
+    <main class="content"><div class="view" id="view"></div></main>
+  </div>
+</div>
+<a class="fab" id="fab" href="#/assistant" aria-label="Ask the AI assistant"><span>✨</span><em style="font-style:normal">Ask AI</em></a>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(()=>{
+'use strict';
+/* ---------- data ---------- */
+const CROPS={
+  rice:{name:'Rice',water:'High water',plant:'Start of rainy season',days:'110–150',soil:'Clay loam',tips:'Maintain suitable water levels during early growth. Drain excess water after heavy rain.'},
+  corn:{name:'Corn',water:'Medium water',plant:'Rainy or early dry season',days:'85–100',soil:'Well-drained loam',tips:'Water most at tasseling and silking. Avoid standing water.'},
+  banana:{name:'Banana',water:'Medium water',plant:'Year-round; avoid typhoon months',days:'270–365',soil:'Well-drained loam',tips:'Remove dry leaves, maintain drainage, and support fruit-bearing plants.'},
+  tomato:{name:'Tomato',water:'Medium water',plant:'Dry season',days:'70–90',soil:'Well-drained loam',tips:'Water consistently at the base, provide support, and monitor pests regularly.'}
+};
+const PLOTS=[{n:1,name:'North Plot',sub:'Corn · 1.2 ha'},{n:2,name:'River Plot',sub:'Rice · 2.0 ha'},{n:3,name:'Garden Plot',sub:'Tomato · 0.4 ha'}];
+const ALERTS=[
+  {id:'rain',type:'WARNING',when:'2 h ago',title:'Heavy rain on Saturday',short:'Delay planting and clear drainage canals before then.',long:'Heavy rain and strong winds are expected on Saturday. Delay planting, secure young plants and clear drainage canals before then.'},
+  {id:'irr',type:'REMINDER',when:'Today',title:'Irrigation not needed',short:'Rain expected in 18 hours. Save water.',long:'Rain expected in 18 hours. Skip scheduled irrigation and save water.'},
+  {id:'win',type:'TIP',when:'Yesterday',title:'Good planting window',short:'Sunday to Tuesday looks dry for corn.',long:'Sunday to Tuesday looks dry for corn. Prepare seeds and soil ahead of time.'}
+];
+const RAIN=[['Mon',5],['Tue',3],['Wed',9],['Thu',6],['Fri',17],['Sat',24],['Sun',8]];
+const FORECAST=[['Thu',28,70],['Fri',29,40],['Sat',26,80],['Sun',27,40]];
+const REPORTS=[
+  {id:'weather',name:'Weekly weather summary',sub:'Rainfall and temperature'},
+  {id:'activity',name:'Farming activity report',sub:'Planting, irrigation, harvest'},
+  {id:'crop',name:'Crop performance',sub:'Per plot and season'}
+];
+const SEED=[
+  {title:'Planted corn',plot:'North plot',date:'Nov 28'},
+  {title:'Irrigated rice field',plot:'River plot',date:'Dec 1'},
+  {title:'Applied fertilizer',plot:'North plot',date:'Dec 2'}
+];
+const NAV=[['/','Farm overview'],['/weather','Weather'],['/crops','Crop guide'],['/records','Farm records'],['/alerts','Alerts'],['/reports','Reports & analytics'],['/map','Farm map'],['/assistant','AI assistant <span class="tag">AI</span>']];
+
+/* ---------- storage (safe) ---------- */
+const store={
+  get(k,d){try{const v=localStorage.getItem('agri:'+k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem('agri:'+k,JSON.stringify(v))}catch(e){}}
+};
+let records=store.get('records',SEED);
+let draft={type:'Planting',plot:'North plot',note:''};
+let lastExport=null;
+
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const todayStr=()=>new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'});
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2400)}
+const go=p=>{location.hash='#'+p};
+const btn=(p,label,cls='')=>`<button class="btn ${cls}" data-go="${p}">${label}</button>`;
+const alertCls=t=>`${t}-t`;
+
+
+/* ---------- logo ---------- */
+const MARK=id=>`<svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="g${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22b57c"/><stop offset="1" stop-color="#06452d"/></linearGradient><radialGradient id="s${id}"><stop offset="0" stop-color="#fff6bd"/><stop offset="1" stop-color="#ffc83d"/></radialGradient><clipPath id="c${id}"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#c${id})"><rect width="512" height="512" fill="url(#g${id})"/><path d="M0 392Q140 330 290 380T512 360V512H0Z" fill="#04402a" opacity=".55"/><path d="M0 440Q170 390 330 435T512 420V512H0Z" fill="#052f20" opacity=".7"/><g class="m-sun"><circle cx="380" cy="146" r="64" fill="#ffd966" opacity=".25"/><circle cx="380" cy="146" r="40" fill="url(#s${id})"/></g><g class="m-sprout"><path class="m-stem" d="M256 430V270" stroke="#fff" stroke-width="16" stroke-linecap="round" fill="none"/><path class="m-l1" d="M256 330C182 340 146 286 158 228C228 232 262 272 256 330Z" fill="#fff"/><path class="m-l2" d="M256 292C328 298 366 246 354 188C286 192 250 234 256 292Z" fill="#c9f0b0"/></g></g></svg>`;
+$('#logo').innerHTML=MARK('a');
+$('#splashmark').innerHTML=MARK('b');
+(function splash(){
+  const s=$('#splash');
+  let seen=false;try{seen=sessionStorage.getItem('agri:splash')}catch(e){}
+  if(seen){s.remove();return}
+  try{sessionStorage.setItem('agri:splash','1')}catch(e){}
+  setTimeout(()=>s.classList.add('hide'),1700);
+  setTimeout(()=>s.remove(),2300);
+})();
+
+/* ---------- motion helpers ---------- */
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function countUp(el){
+  const m=el.textContent.match(/^(\d+)(.*)$/);if(!m||reduce)return;
+  const end=+m[1],len=m[1].length,suf=m[2],t0=performance.now(),dur=900;
+  const tick=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);
+    el.textContent=String(Math.round(end*e)).padStart(len,'0')+suf;if(k<1)requestAnimationFrame(tick)};
+  el.textContent='0'.padStart(len,'0')+suf;requestAnimationFrame(tick);
+}
+function animateView(){
+  const v=$('#view');
+  v.querySelectorAll('.card,.banner,.rec,.al,.crop,.reco,.rep,.plot,.kv,.chips,.field,label.l,.greet,.map,h3.sec,.note,.api,.fc div,.btn.lg,.cap').forEach((el,i)=>{
+    el.classList.add('st');el.style.setProperty('--i',Math.min(i,14));
+    el.addEventListener('animationend',e=>{if(e.target!==el)return;el.style.opacity=1;el.classList.remove('st')},{once:true});
+  });
+  v.querySelectorAll('.stat b,.big').forEach(countUp);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    v.querySelectorAll('.track i[data-w]').forEach((i,n)=>setTimeout(()=>i.style.width=i.dataset.w,250+n*120));
+    v.querySelectorAll('.rain i[data-h]').forEach((i,n)=>setTimeout(()=>i.style.height=i.dataset.h,250+n*80));
+  }));
+}
+document.addEventListener('pointerdown',e=>{
+  const b=e.target.closest('.btn');if(!b||reduce)return;
+  const r=b.getBoundingClientRect(),d=Math.max(r.width,r.height),s=document.createElement('span');
+  s.className='ripple';s.style.cssText=`width:${d}px;height:${d}px;left:${e.clientX-r.left-d/2}px;top:${e.clientY-r.top-d/2}px`;
+  b.appendChild(s);setTimeout(()=>s.remove(),650);
+});
+
+
+/* ---------- chart toolkit (pure SVG, responsive) ---------- */
+const PAL=['#0a6b47','#22b57c','#e0a526','#3b82c4','#d9534f','#7c5cbf'];
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DAYN=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const TMAX=[27,28,29,28,29,26,27],TMIN=[23,23,24,24,24,23,23];
+const CROPX={
+  rice:{stages:[['Nursery',25],['Tillering',40],['Panicle',35],['Ripening',30]],water:[60,100,90,40],months:[0,0,0,0,1,2,2,2,2,2,1,0]},
+  corn:{stages:[['Germination',10],['Vegetative',35],['Tasseling',20],['Grain fill',30]],water:[50,70,100,60],months:[0,0,0,0,1,2,2,2,2,2,1,1]},
+  banana:{stages:[['Establish',90],['Vegetative',120],['Flowering',60],['Fruiting',90]],water:[60,80,100,90],months:[2,2,2,2,2,2,1,1,1,1,2,2]},
+  tomato:{stages:[['Seedling',20],['Vegetative',25],['Flowering',20],['Fruiting',20]],water:[60,80,100,90],months:[2,2,2,2,1,0,0,0,0,1,2,2]}
+};
+let pending=[],observers=[],chartSeq=0;
+const chart=fn=>{const id='ch'+(chartSeq++);pending.push({id,fn});return `<div class="ch" id="${id}"></div>`};
+function mountCharts(){
+  observers.forEach(o=>o.disconnect());observers=[];
+  pending.forEach(({id,fn})=>{
+    const el=document.getElementById(id);if(!el)return;let last=0;
+    const draw=first=>{const w=Math.floor(el.clientWidth);if(!w||(w===last&&!first))return;last=w;el.innerHTML=fn(w,first&&!reduce)};
+    draw(true);
+    if('ResizeObserver' in window){const ro=new ResizeObserver(()=>draw(false));ro.observe(el);observers.push(ro)}
+  });pending=[];
+}
+const cc=(t,s,inner)=>`<div class="card cc"><h2>${t}</h2>${s?`<p class="sub">${s}</p>`:''}<div class="chw">${inner}</div></div>`;
+const tipHTML=(label,rows)=>esc(`<b>${label}</b>`+rows.map(r=>`<i style="background:${r[0]}"></i>${r[1]}: <b style="display:inline">${r[2]}</b>`).join('<br>'));
+const legend=items=>`<div class="lgd">${items.map(i=>`<span><i style="background:${i[0]}"></i>${i[1]}</span>`).join('')}</div>`;
+function scale(min,max,ticks=4){
+  if(max===min)max=min+1;
+  const raw=(max-min)/ticks,p=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/p;
+  const s=(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p,lo=Math.floor(min/s+1e-9)*s,hi=Math.ceil(max/s-1e-9)*s,t=[];
+  for(let v=lo;v<=hi+1e-9;v+=s)t.push(+v.toFixed(6));return{lo,hi,t};
+}
+function smooth(pts){
+  if(pts.length<3)return 'M'+pts.map(p=>p.join(',')).join('L');
+  let d=`M${pts[0][0]},${pts[0][1]}`;
+  for(let i=0;i<pts.length-1;i++){
+    const p0=pts[i-1]||pts[i],p1=pts[i],p2=pts[i+1],p3=pts[i+2]||p2;
+    const lo=Math.min(p1[1],p2[1]),hi=Math.max(p1[1],p2[1]),cl=y=>Math.max(lo,Math.min(hi,y));
+    d+=`C${p1[0]+(p2[0]-p0[0])/6},${cl(p1[1]+(p2[1]-p0[1])/6)},${p2[0]-(p3[0]-p1[0])/6},${cl(p2[1]-(p3[1]-p1[1])/6)},${p2[0]},${p2[1]}`;
+  }return d;
+}
+const rtop=(x,y,w,h,r)=>{r=Math.min(r,w/2,h);return `M${x},${y+h}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h}Z`};
+const every=(w,n,minPx)=>Math.max(1,Math.ceil(n*minPx/w));
+
+function lineChart(o){return (w,an)=>{
+  const h=o.h||220,m={t:14,r:16,b:28,l:o.yw||40},n=o.labels.length,uid='lg'+(chartSeq++);
+  const all=o.series.flatMap(s=>s.data);
+  const sc=scale(o.ymin!==undefined?o.ymin:o.zero===false?Math.min(...all):Math.min(0,...all),Math.max(...all));
+  const iw=w-m.l-m.r,ih=h-m.t-m.b;
+  const X=i=>m.l+(n===1?iw/2:iw*i/(n-1)),Y=v=>m.t+ih*(1-(v-sc.lo)/(sc.hi-sc.lo)),fm=o.fmt||(v=>v);
+  let s=`<svg width="${w}" height="${h}" class="${an?'an':''}" role="img" aria-label="${esc(o.label||'Line chart')}"><defs>${o.series.map((q,k)=>`<linearGradient id="${uid}${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${q.color}" stop-opacity=".35"/><stop offset="1" stop-color="${q.color}" stop-opacity="0"/></linearGradient>`).join('')}</defs>`;
+  sc.t.forEach(t=>{s+=`<line class="gl" x1="${m.l}" x2="${w-m.r}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${m.l-8}" y="${Y(t)+4}" text-anchor="end">${fm(t)}</text>`});
+  const ev=every(iw,n,o.lp||40);
+  o.labels.forEach((l,i)=>{if(i%ev===0)s+=`<text x="${X(i)}" y="${h-8}" text-anchor="middle">${l}</text>`});
+  o.series.forEach((q,k)=>{
+    const pts=q.data.map((v,i)=>[X(i),Y(v)]),d=smooth(pts);
+    if(q.area)s+=`<path class="ar" d="${d}L${X(n-1)},${Y(sc.lo)}L${X(0)},${Y(sc.lo)}Z" fill="url(#${uid}${k})"/>`;
+    s+=`<path class="ln" pathLength="1" d="${d}" fill="none" stroke="${q.color}" stroke-width="2.6" stroke-linecap="round" ${q.dash?'stroke-dasharray="6 5"':''}/>`;
+    if(n<=16)pts.forEach((p,i)=>s+=`<circle class="pt" style="--i:${i}" cx="${p[0]}" cy="${p[1]}" r="3.6" fill="${q.color}"/>`);
+  });
+  o.labels.forEach((l,i)=>{const cw=iw/Math.max(1,n-1);
+    s+=`<rect class="hv" x="${X(i)-cw/2}" y="${m.t}" width="${cw}" height="${ih}" data-tip="${tipHTML(l,o.series.map(q=>[q.color,q.name,o.unit?q.data[i]+o.unit:fm(q.data[i])]))}"/>`});
+  return s+'</svg>'+(o.series.length>1||o.legend?legend(o.series.map(q=>[q.color,q.name])):'');
+}}
+
+function barChart(o){return (w,an)=>{
+  const hasL=!!o.line,h=o.h||220,m={t:18,r:hasL?42:14,b:28,l:o.yw||40},n=o.labels.length,ns=o.series.length;
+  const totals=o.labels.map((_,i)=>o.series.reduce((a,q)=>a+q.data[i],0));
+  const sc=scale(0,Math.max(...(o.stacked?totals:o.series.flatMap(q=>q.data)))),iw=w-m.l-m.r,ih=h-m.t-m.b;
+  const Y=v=>m.t+ih*(1-(v-sc.lo)/(sc.hi-sc.lo)),gw=iw/n,fm=o.fmt||(v=>v);
+  let sc2=null,Y2=null;
+  if(hasL){const d=o.line.data;sc2=scale(o.line.min!==undefined?o.line.min:Math.min(...d),o.line.max!==undefined?o.line.max:Math.max(...d));Y2=v=>m.t+ih*(1-(v-sc2.lo)/(sc2.hi-sc2.lo))}
+  let s=`<svg width="${w}" height="${h}" class="${an?'an':''}" role="img" aria-label="${esc(o.label||'Bar chart')}">`;
+  sc.t.forEach(t=>{s+=`<line class="gl" x1="${m.l}" x2="${w-m.r}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${m.l-8}" y="${Y(t)+4}" text-anchor="end">${fm(t)}</text>`});
+  if(hasL)sc2.t.forEach(t=>s+=`<text x="${w-m.r+8}" y="${Y2(t)+4}">${(o.line.fmt||(v=>v))(t)}</text>`);
+  const ev=every(gw*n,n,o.lp||46);
+  o.labels.forEach((l,i)=>{if(i%ev===0)s+=`<text x="${m.l+gw*i+gw/2}" y="${h-8}" text-anchor="middle">${l}</text>`});
+  const gW=o.stacked?Math.min(gw*.62,46):Math.min(gw*.74,ns*42),bw=o.stacked?gW:gW/ns;
+  o.series.forEach((q,k)=>q.data.forEach((v,i)=>{
+    const x0=m.l+gw*i+(gw-gW)/2+(o.stacked?0:k*bw),bh=Math.max(0,Y(0)-Y(v));
+    let y=Y(v);
+    if(o.stacked){const below=o.series.slice(0,k).reduce((a,z)=>a+z.data[i],0);y=Y(below+v)}
+    const col=Array.isArray(q.color)?q.color[i]:q.color;
+    s+=`<path class="bar" style="--i:${i*ns+k}" d="${rtop(x0+(o.stacked?0:1),y,bw-(o.stacked?0:2),bh,5)}" fill="${col}"/>`;
+    if(o.vals!==false&&!o.stacked&&bw>=20&&n<=10&&v>0)s+=`<text class="tv" style="--i:${i*ns+k}" x="${x0+bw/2}" y="${y-5}" text-anchor="middle">${fm(v)}</text>`;
+  }));
+  if(hasL){
+    const pts=o.line.data.map((v,i)=>[m.l+gw*i+gw/2,Y2(v)]);
+    s+=`<path class="ln" pathLength="1" d="${smooth(pts)}" fill="none" stroke="${o.line.color}" stroke-width="2.6" stroke-linecap="round"/>`;
+    pts.forEach((p,i)=>s+=`<circle class="pt" style="--i:${i}" cx="${p[0]}" cy="${p[1]}" r="3.8" fill="${o.line.color}"/>`);
+  }
+  o.labels.forEach((l,i)=>{
+    const rows=o.series.map(q=>[Array.isArray(q.color)?q.color[i]:q.color,q.name,fm(q.data[i])+(o.unit||'')]);
+    if(hasL)rows.push([o.line.color,o.line.name,o.line.data[i]+(o.line.unit||'')]);
+    s+=`<rect class="hv" x="${m.l+gw*i}" y="${m.t}" width="${gw}" height="${ih}" data-tip="${tipHTML(l,rows)}"/>`});
+  const lg=o.series.filter(q=>!Array.isArray(q.color)).map(q=>[q.color,q.name]);if(hasL)lg.push([o.line.color,o.line.name]);
+  return s+'</svg>'+(lg.length>1||o.legend?legend(lg):'');
+}}
+
+function donut(o){return (w,an)=>{
+  const sz=Math.min(w,o.size||176),r=sz/2-16,c=2*Math.PI*r,tot=o.items.reduce((a,i)=>a+i.value,0)||1;
+  let off=0,s=`<div class="dn"><svg width="${sz}" height="${sz}" class="${an?'an':''}" role="img" aria-label="${esc(o.label||'Donut chart')}"><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="#edf3ed" stroke-width="22"/>`;
+  o.items.forEach((it,i)=>{
+    const len=Math.max(0,it.value/tot*c-(o.items.length>1?3:0));
+    s+=`<circle class="seg" style="--i:${i};--c:${c}" cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${it.color||PAL[i%PAL.length]}" stroke-width="22" stroke-dasharray="${len} ${c-len}" stroke-dashoffset="${-off}" transform="rotate(-90 ${sz/2} ${sz/2})" data-tip="${tipHTML(it.label,[[it.color||PAL[i%PAL.length],o.unit||'Value',it.value+' ('+Math.round(it.value/tot*100)+'%)']])}"/>`;
+    off+=it.value/tot*c;
+  });
+  s+=`<text class="cb" x="${sz/2}" y="${sz/2+2}" text-anchor="middle">${o.center!==undefined?o.center:tot}</text><text class="cs" x="${sz/2}" y="${sz/2+20}" text-anchor="middle">${o.sub||'total'}</text></svg>`;
+  s+=`<ul>${o.items.map((it,i)=>`<li><i style="background:${it.color||PAL[i%PAL.length]}"></i>${it.label}<b>${it.value}</b><small>${Math.round(it.value/tot*100)}%</small></li>`).join('')}</ul></div>`;
+  return s;
+}}
+
+function gauge(o){return (w,an)=>{
+  const W=Math.min(w,230),H=W*.6,r=W/2-16,cx=W/2,cy=H-8,pct=Math.max(0,Math.min(100,o.value/o.max*100));
+  const arc=`M${cx-r},${cy}A${r},${r} 0 0 1 ${cx+r},${cy}`;
+  return `<svg width="${W}" height="${H+6}" class="${an?'an':''}" role="img" aria-label="${esc(o.label)}"><path class="gbg" d="${arc}" pathLength="100"/><path class="gv" d="${arc}" pathLength="100" stroke="${o.color}" stroke-dasharray="${pct} 100" data-tip="${tipHTML(o.label,[[o.color,'Value',o.value+o.unit]])}"/><text class="gn" x="${cx}" y="${cy-8}" text-anchor="middle">${o.value}<tspan style="font-size:13px;font-weight:600;fill:#66756b"> ${o.unit}</tspan></text><text x="${cx-r}" y="${cy+14}" text-anchor="middle">0</text><text x="${cx+r}" y="${cy+14}" text-anchor="middle">${o.max}</text></svg>`;
+}}
+
+const spark=(data,color)=>chart((w,an)=>{
+  const h=34,mn=Math.min(...data),mx=Math.max(...data),uid='sp'+(chartSeq++);
+  const X=i=>2+(w-4)*i/(data.length-1),Y=v=>4+(h-10)*(1-(v-mn)/((mx-mn)||1)),pts=data.map((v,i)=>[X(i),Y(v)]),d=smooth(pts);
+  return `<svg width="${w}" height="${h}" class="${an?'an':''}" aria-hidden="true"><defs><linearGradient id="${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".3"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs><path class="ar" d="${d}L${X(data.length-1)},${h}L${X(0)},${h}Z" fill="url(#${uid})"/><path class="ln" pathLength="1" d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round"/><circle class="pt" style="--i:${data.length}" cx="${pts[pts.length-1][0]}" cy="${pts[pts.length-1][1]}" r="3.2" fill="${color}"/></svg>`;
+});
+
+function radar(o){return (w,an)=>{
+  const W=Math.min(w,400),H=Math.min(W,290),cx=W/2,cy=H/2,R=Math.min(W/2-62,H/2-22),n=o.axes.length;
+  const P=(i,v)=>{const a=-Math.PI/2+2*Math.PI*i/n;return[cx+R*v/100*Math.cos(a),cy+R*v/100*Math.sin(a)]};
+  let s=`<div class="rd"><svg width="${W}" height="${H}" class="${an?'an':''}" role="img" aria-label="${esc(o.label||'Radar chart')}">`;
+  [25,50,75,100].forEach(v=>s+=`<polygon points="${o.axes.map((_,i)=>P(i,v).join(',')).join(' ')}" fill="${v===100?'#f6faf4':'none'}" stroke="#dbe6db"/>`);
+  o.axes.forEach((a,i)=>{const e=P(i,100),t=P(i,118);s+=`<line x1="${cx}" y1="${cy}" x2="${e[0]}" y2="${e[1]}" stroke="#dbe6db"/><text x="${t[0]}" y="${t[1]+4}" text-anchor="${t[0]<cx-6?'end':t[0]>cx+6?'start':'middle'}">${a}</text>`});
+  o.series.forEach((q,k)=>{
+    s+=`<g class="rp" style="transform-origin:${cx}px ${cy}px;animation-delay:${k*150}ms"><polygon points="${q.values.map((v,i)=>P(i,v).join(',')).join(' ')}" fill="${q.color}" fill-opacity=".16" stroke="${q.color}" stroke-width="2.2" stroke-linejoin="round"/>`;
+    q.values.forEach((v,i)=>{const p=P(i,v);s+=`<circle cx="${p[0]}" cy="${p[1]}" r="3.6" fill="${q.color}" stroke="#fff" stroke-width="1.5" data-tip="${tipHTML(q.name,[[q.color,o.axes[i],v+'/100']])}"/>`});
+    s+='</g>';
+  });
+  return s+'</svg>'+legend(o.series.map(q=>[q.color,q.name]))+'</div>';
+}}
+
+function gridChart(o){return (w,an)=>{
+  const lw=o.lw||56,top=o.cols?20:0,nc=o.ncols,nr=o.rows.length,gap=3,cw=Math.max(8,(w-lw)/nc),cs=cw-gap,chh=o.ch||Math.min(cs,26),h=top+nr*(chh+gap);
+  let s=`<svg width="${w}" height="${h}" class="${an?'an':''}" role="img" aria-label="${esc(o.label||'Heat map')}">`;
+  const ev=o.cols&&o.cols.some(c=>c==='')?1:every(w-lw,nc,o.lp||30);
+  if(o.cols)o.cols.forEach((c,i)=>{if(c&&i%ev===0)s+=`<text x="${lw+i*cw+cs/2}" y="12" text-anchor="middle">${c}</text>`});
+  o.rows.forEach((r,ri)=>{
+    if(r)s+=`<text x="${lw-8}" y="${top+ri*(chh+gap)+chh/2+4}" text-anchor="end">${r}</text>`;
+    for(let c=0;c<nc;c++){const lv=o.val(ri,c);if(lv<0)continue;
+      s+=`<rect class="cell" style="--i:${c+ri}" x="${lw+c*cw}" y="${top+ri*(chh+gap)}" width="${cs}" height="${chh}" rx="4" fill="${o.colors[lv]}" data-tip="${esc(o.tip(ri,c,lv))}"/>`;}
+  });
+  return s+'</svg>'+(o.legend?legend(o.legend):'');
+}}
+
+function hbar(items,o={}){
+  const mx=o.max||Math.max(...items.map(i=>i.to||i.value));
+  return `<div class="hb">${items.map((i,k)=>{
+    const a=i.from||0,b=i.to||i.value,col=i.color||PAL[k%PAL.length],txt=i.txt||(o.fmt?o.fmt(i.value):i.value);
+    return `<div class="hbr" data-tip="${tipHTML(i.label,[[col,o.name||'Value',txt]])}"><span>${i.label}</span><div class="track"><i style="--w:${(b-a)/mx*100}%;--m:${a/mx*100}%;--i:${k};background:${col}"></i></div><b>${txt}</b></div>`}).join('')}</div>`;
+}
+
+/* tooltip */
+const tipEl=document.createElement('div');tipEl.className='tip';document.body.appendChild(tipEl);
+function moveTip(e){
+  const t=e.target.closest&&e.target.closest('[data-tip]');
+  if(!t){tipEl.classList.remove('on');return}
+  tipEl.innerHTML=t.getAttribute('data-tip');tipEl.classList.add('on');
+  const r=tipEl.getBoundingClientRect();let x=e.clientX+14,y=e.clientY-r.height-12;
+  if(x+r.width>innerWidth-8)x=e.clientX-r.width-14;if(y<8)y=e.clientY+18;
+  tipEl.style.transform=`translate(${Math.max(8,x)}px,${y}px)`;
+}
+document.addEventListener('pointermove',moveTip);document.addEventListener('pointerdown',moveTip);
+document.addEventListener('scroll',()=>tipEl.classList.remove('on'),true);
+document.addEventListener('pointerleave',()=>tipEl.classList.remove('on'));
+
+/* ---------- ready-made charts (sample data + live records) ---------- */
+const monthly=()=>[11,15,13,19,22,21+records.length];
+const rng=s=>()=>(s=(s*1664525+1013904223)%4294967296)/4294967296;
+const typeOf=t=>{t=t.toLowerCase();return t.startsWith('plant')?'Planting':t.startsWith('irrig')?'Irrigation':(t.startsWith('appl')||t.includes('fertil'))?'Fertilizer':t.startsWith('harv')?'Harvest':'Other'};
+const CH={
+  rainTemp:()=>chart(barChart({labels:DAYN,series:[{name:'Rainfall (mm)',color:'#3b82c4',data:RAIN.map(r=>r[1])}],line:{name:'Max temp (°C)',color:'#e0a526',data:TMAX,fmt:v=>v+'°',unit:'°C'},unit:' mm',fmt:v=>v,label:'Rainfall and temperature this week'})),
+  rainBars:()=>chart(barChart({labels:DAYN,series:[{name:'Rainfall',color:RAIN.map(r=>r[1]>=15?'#2b6cb0':'#7fb0e0'),data:RAIN.map(r=>r[1])}],unit:' mm',fmt:v=>v,label:'Daily rainfall'})),
+  monthly:()=>chart(barChart({labels:['Jul','Aug','Sep','Oct','Nov','Dec'],series:[{name:'Activities',color:['#9fd3b5','#8acba6','#74c197','#4fb283','#2a9a6c','#0a6b47'],data:monthly()}],label:'Monthly activities'})),
+  mix:()=>chart(donut({items:[{label:'Planting',value:7,color:'#0a6b47'},{label:'Irrigation',value:9,color:'#3b82c4'},{label:'Fertilizing',value:5,color:'#e0a526'},{label:'Harvest',value:3,color:'#d9534f'}],sub:'tasks',unit:'Tasks'})),
+  health:()=>chart(radar({axes:['Growth','Water','Soil','Pests','Weather fit'],series:[{name:'Rice',color:'#0a6b47',values:[90,85,80,88,75]},{name:'Corn',color:'#e0a526',values:[70,60,72,65,55]},{name:'Banana',color:'#3b82c4',values:[88,80,85,78,70]}],label:'Crop health'})),
+  hourly:()=>chart(barChart({labels:['6a','8a','10a','12p','2p','4p','6p','8p','10p'],series:[{name:'Rain chance (%)',color:'#9cc7ea',data:[10,10,15,20,35,50,60,45,30]}],line:{name:'Temperature (°C)',color:'#e0762a',data:[24,26,28,30,31,30,28,26,25],fmt:v=>v+'°',unit:'°C'},unit:'%',fmt:v=>v,vals:false,h:230,label:'Hourly forecast'})),
+  outlook:()=>chart(barChart({labels:FORECAST.map(f=>f[0]),series:[{name:'Rain chance (%)',color:FORECAST.map(f=>f[2]>=70?'#2b6cb0':'#9cc7ea'),data:FORECAST.map(f=>f[2])}],line:{name:'Temp (°C)',color:'#e0762a',data:FORECAST.map(f=>f[1]),fmt:v=>v+'°',unit:'°C'},unit:'%',label:'Four day outlook'})),
+  gauge:(v,max,unit,color,label)=>chart(gauge({value:v,max,unit,color,label})),
+  temp:()=>chart(lineChart({labels:DAYN,series:[{name:'Max (°C)',color:'#e0762a',data:TMAX,area:true},{name:'Min (°C)',color:'#3b82c4',data:TMIN,area:true}],zero:false,fmt:v=>v+'°',unit:'°C',label:'Temperature range'})),
+  cumRain:()=>{let a=0;return chart(lineChart({labels:DAYN,series:[{name:'Cumulative rain (mm)',color:'#2b6cb0',data:RAIN.map(r=>a+=r[1]),area:true}],unit:' mm',legend:false,label:'Cumulative rainfall'}))},
+  soil:()=>chart(lineChart({labels:Array.from({length:14},(_,i)=>(i+1)+''),series:[{name:'Soil moisture (%)',color:'#0a6b47',data:[55,58,60,57,52,50,54,59,63,66,64,61,60,62],area:true},{name:'Optimal minimum',color:'#d9534f',data:Array(14).fill(50),dash:true}],ymin:40,fmt:v=>v+'%',unit:'%',label:'Soil moisture, last 14 days'})),
+  perf:()=>chart(barChart({labels:['North plot','River plot','Garden plot'],series:[{name:'Wet 2025',color:'#b9dfc8',data:[82,90,76]},{name:'Dry 2026',color:'#4fb283',data:[88,95,84]},{name:'Wet 2026',color:'#0a6b47',data:[94,97,81]}],fmt:v=>v,unit:'%',label:'Yield vs target (%)'})),
+  heat:()=>{
+    const R=rng(7),d=new Date();d.setHours(0,0,0,0);const dow=(d.getDay()+6)%7,start=new Date(d);start.setDate(d.getDate()-dow-175);
+    const NC=26,M=[];for(let c=0;c<NC;c++){M[c]=[];for(let r=0;r<7;r++){const dt=new Date(start);dt.setDate(start.getDate()+c*7+r);const v=R();M[c][r]=dt>d?-1:Math.min(4,Math.floor(v*v*5+(r<5?.5:0)))}}
+    const cols=M.map((_,c)=>{const dt=new Date(start);dt.setDate(start.getDate()+c*7);return dt.getDate()<=7?MONTHS[dt.getMonth()]:''});
+    return chart(gridChart({rows:['Mon','','Wed','','Fri','','Sun'],ncols:NC,cols,lw:36,ch:22,lp:26,
+      colors:['#eaf2ea','#bfe0c9','#7fc79f','#33a06f','#0a6b47'],
+      legend:[['#eaf2ea','None'],['#bfe0c9','1'],['#7fc79f','2'],['#33a06f','3–4'],['#0a6b47','5+']],
+      val:(r,c)=>M[c][r],
+      tip:(r,c,l)=>{const dt=new Date(start);dt.setDate(dt.getDate()+c*7+r);return `<b>${dt.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</b>${[0,1,2,3,5][l]} activities`},label:'Activity calendar'}))},
+  calendar:keys=>{
+    const ks=keys||Object.keys(CROPS),COL=['#eef2ee','#f3d98a','#1f9a68'],TX=['Avoid','Possible','Ideal'];
+    return chart(gridChart({rows:ks.map(k=>CROPS[k].name),ncols:12,cols:MONTHS,lw:58,ch:ks.length>1?30:34,lp:30,colors:COL,
+      legend:[[COL[2],'Ideal'],[COL[1],'Possible'],[COL[0],'Avoid']],
+      val:(r,c)=>CROPX[ks[r]].months[c],tip:(r,c,l)=>`<b>${CROPS[ks[r]].name} · ${MONTHS[c]}</b>${TX[l]}`,label:'Planting calendar'}))},
+  growth:()=>chart(lineChart({labels:['Jul','Aug','Sep','Oct','Nov','Dec'],series:[{name:'Registered farmers',color:'#0a6b47',data:[60,72,81,95,110,128],area:true}],legend:false,label:'Farmer growth'})),
+  alertsType:()=>chart(donut({items:[{label:'Warning',value:5,color:'#e0a526'},{label:'Reminder',value:9,color:'#3b82c4'},{label:'Tip',value:6,color:'#22b57c'}],sub:'alerts',unit:'Alerts'})),
+  alertsWeek:()=>chart(barChart({labels:DAYN,series:[{name:'Alerts',color:'#e0a526',data:[1,2,1,3,2,3,3]}],label:'Alerts per day'})),
+  adminCrops:()=>hbar([{label:'Rice',value:42},{label:'Corn',value:31},{label:'Banana',value:22},{label:'Tomato',value:18},{label:'Others',value:15}],{name:'Farms'}),
+  recType:()=>{const c={};records.forEach(r=>{const t=typeOf(r.title);c[t]=(c[t]||0)+1});
+    const col={Planting:'#0a6b47',Irrigation:'#3b82c4',Fertilizer:'#e0a526',Harvest:'#d9534f',Other:'#7c5cbf'};
+    return chart(donut({items:Object.entries(c).map(([k,v])=>({label:k,value:v,color:col[k]})),sub:'records',unit:'Records'}))},
+  recPlot:()=>{const c={};records.forEach(r=>c[r.plot]=(c[r.plot]||0)+1);return hbar(Object.entries(c).map(([k,v])=>({label:k,value:v})),{name:'Records'})}
+};
+const stagesHTML=k=>{const st=CROPX[k].stages,tot=st.reduce((a,s)=>a+s[1],0),cols=['#b9dfc8','#7fc79f','#2fa876','#0a6b47'];
+  return `<div class="stg">${st.map((s,i)=>`<div class="sg" style="flex:${s[1]};--c:${cols[i]};--i:${i}" data-tip="${tipHTML(s[0],[[cols[i],'Duration',s[1]+' days']])}"><b>${s[0]}</b><small>${s[1]} d</small></div>`).join('')}</div><div class="stgt"><span>Day 0</span><span>≈ ${tot} days to harvest</span></div>`};
+
+/* ---------- views ---------- */
+const V={};
+V['/']=()=>({title:'Farm overview',sub:'Clear updates to help you plan your farm work.',html:`
+  <div class="greet"><h2>Good morning, Farmer</h2><p>Example data for prototype demonstration</p></div>
+  <div class="grid g4">
+    <div class="card stat"><span>Registered crops</span><b>08</b>${spark([5,5,6,6,7,8],'#0a6b47')}</div>
+    <div class="card stat"><span>Activities logged</span><b>${String(21+records.length).padStart(2,'0')}</b>${spark(monthly(),'#22b57c')}</div>
+    <div class="card stat"><span>Active alerts</span><b>0${ALERTS.length}</b>${spark([1,2,2,3,2,3],'#e0a526')}</div>
+    <div class="card stat"><span>Weekly rainfall</span><b>${RAIN.reduce((a,r)=>a+r[1],0)} mm</b>${spark(RAIN.map(r=>r[1]),'#3b82c4')}</div>
+  </div>
+  <div class="grid g2 mt">
+    <div class="card"><h2>Weather outlook</h2><p class="sub">Local forecast · Sample data</p>
+      <div class="row mt" style="justify-content:flex-start;align-items:flex-start;gap:18px">
+        <div class="sun" style="width:60px;height:60px;border-radius:12px;background:var(--green-2);color:var(--green);font-size:25px;flex:none"><span class="cloud">☁</span></div>
+        <div><b style="font-size:17px">Rain expected this weekend <span class="drops" aria-hidden="true"><i></i><i></i><i></i></span></b><p style="font-size:13px;color:var(--muted);margin-top:8px">Check field drainage and avoid fertilizer application before heavy rain.</p></div></div>
+      <div class="mt">${btn('/weather','View weather details')}</div></div>
+    <div class="card"><h2>Crop status</h2><p class="sub">Registered crops and current condition</p>
+      <div class="list mt-s" style="font-size:13px">
+        <div class="row item" style="padding:8px 0;border:0"><b>Rice</b><span class="good" style="width:45%;font-size:12px">Growing well</span></div>
+        <div class="row item" style="padding:8px 0;border:0"><b>Corn</b><span class="warn" style="width:45%;font-size:12px">Needs monitoring</span></div>
+        <div class="row item" style="padding:8px 0;border:0"><b>Banana</b><span class="good" style="width:45%;font-size:12px">Growing well</span></div></div>
+      <div class="mt-s">${btn('/crops','View crop guide','soft')}</div></div>
+  </div>
+  <div class="grid g-7-5 mt">
+    <div class="card"><h2>Upcoming farm activities</h2><p class="sub">Your next scheduled farm tasks</p>
+      <div class="list mt-s">
+        ${[['Rice · Irrigation','Tomorrow · North plot','Planned'],['Corn · Fertilizing','Friday · River plot','Upcoming'],['Banana · Inspection','Saturday · East plot','Upcoming']].map(r=>`
+        <div class="item row"><div><b>${r[0]}</b><p class="sub">${r[1]}</p></div><span class="pill">${r[2]}</span></div>`).join('')}</div>
+      <div class="mt-s">${btn('/add','+ Add activity')}</div></div>
+    <div class="card"><h2>Farm activity summary</h2><p class="sub">Tasks recorded this month · Sample data</p>
+      <div class="bars">${[['Planting',72],['Irrigation',88],['Fertilizing',55],['Harvest',38]].map(b=>`<div class="bar"><span>${b[0]}</span><div class="track"><i data-w="${b[1]}%"></i></div></div>`).join('')}</div>
+      <div class="mt">${btn('/reports','View full reports','soft')}</div></div>
+  </div>
+  <div class="grid g-7-5 mt">${cc('Rainfall &amp; temperature','This week · Sample data',CH.rainTemp())}${cc('Activity mix','Tasks by type this month',CH.mix())}</div>
+  <div class="grid g-7-5 mt">${cc('Monthly activity trend','Tasks recorded per month',CH.monthly())}${cc('Crop health','Condition score by crop',CH.health())}</div>
+  <div class="banner mt"><div><b>Weather alert</b><p>Heavy rain may affect field work. Check the forecast and review your planned activities.</p></div>${btn('/alerts','View alerts','lg')}</div>`});
+
+V['/weather']=()=>({title:'Weather',sub:'Local forecast and farm recommendations · Sample data',html:`
+  <div class="card"><div class="now"><div><p class="sub" style="margin:0">Today</p><div class="big">29°C</div><p class="sub" style="font-size:13px;margin:0">Partly cloudy · Humidity 78%</p></div><div class="sun" aria-hidden="true">☀</div></div>
+    <div class="fc">${FORECAST.map(f=>`<div><small>${f[0]}</small><b>${f[1]}°</b><small>${f[2]}%</small></div>`).join('')}</div>
+    <p class="sub mt-s" style="font-size:11px">Source: demo · Can fetch from the OpenWeatherMap API</p></div>
+  <div class="mt">${cc('Today by the hour','Temperature (°C) and chance of rain (%)',CH.hourly())}</div>
+  <div class="grid g2 mt">${cc('4-day outlook','Rain chance and temperature',CH.outlook())}${cc('Rainfall this week','Daily rainfall in mm',CH.rainBars())}</div>
+  <div class="grid g4 mt">${[['Humidity',78,100,'%','#3b82c4'],['Rain chance today',70,100,'%','#2b6cb0'],['Soil moisture',62,100,'%','#0a6b47'],['Wind',14,60,'km/h','#e0a526']].map(g=>`<div class="card gw"><h2>${g[0]}</h2>${CH.gauge(g[1],g[2],g[3],g[4],g[0])}</div>`).join('')}</div>
+  <h3 class="sec">Recommendations</h3>
+  <button class="reco" data-go="/crops"><div class="ic">🌱</div><div><b>Planting</b><p>Wait until Sunday. Heavy rain on Saturday may wash away new seeds.</p><em>See crop information</em></div></button>
+  <button class="reco" data-go="/records"><div class="ic">💧</div><div><b>Irrigation</b><p>Skip watering Friday and Saturday. Rain will cover it.</p><em>Log this in records</em></div></button>
+  <button class="reco" data-go="/alerts"><div class="ic">🚜</div><div><b>Weeding & maintenance</b><p>Strong winds possible Saturday. Secure young plants and drainage canals.</p><em>View alerts</em></div></button>`});
+
+V['/crops']=()=>({title:'Crop guide',sub:'Planting seasons, water needs and harvest times',html:`
+  <label class="l" for="cq">Search crops</label>
+  <input class="field" id="cq" type="search" placeholder="Rice, corn, banana..." autocomplete="off">
+  <div class="mt" id="croplist"></div>
+  <h3 class="sec">Compare crops</h3>
+  <div class="grid g2">${cc('Days to harvest','Typical range per crop',hbar([{label:'Rice',from:110,to:150,txt:'110–150 d'},{label:'Corn',from:85,to:100,txt:'85–100 d'},{label:'Banana',from:270,to:365,txt:'270–365 d'},{label:'Tomato',from:70,to:90,txt:'70–90 d'}],{max:365,name:'Days'}))}${cc('Water needs','Relative water requirement',hbar([{label:'Rice',value:100,txt:'High',color:'#2b6cb0'},{label:'Corn',value:65,txt:'Medium',color:'#3b82c4'},{label:'Banana',value:65,txt:'Medium',color:'#3b82c4'},{label:'Tomato',value:65,txt:'Medium',color:'#3b82c4'}],{max:100,name:'Water need'}))}</div>
+  <div class="mt">${cc('Planting calendar','Best months to plant each crop',CH.calendar())}</div>`,after(){
+    const draw=q=>{const f=Object.entries(CROPS).filter(([k,c])=>c.name.toLowerCase().includes(q.toLowerCase()));
+      $('#croplist').innerHTML=f.length?f.map(([k,c])=>`<button class="crop" data-go="/crop/${k}"><div class="row"><h4>${c.name}</h4><span class="pill sm">${c.water}</span></div><p>Ideal planting: ${c.plant}</p><p style="margin-top:4px">Days to harvest: ${c.days}</p></button>`).join(''):'<p class="sub">No crops match your search.</p>'};
+    draw('');$('#cq').addEventListener('input',e=>draw(e.target.value))}});
+
+V['/crop']=k=>{const c=CROPS[k];if(!c)return V['/crops']();return{title:`${c.name} crop details`,sub:'Growing guidance for your farm',html:`
+  <div class="card"><span class="pill sm" style="font-size:12px">${c.water}</span>
+    <div class="mt"><div class="kv"><small>Ideal planting</small><b>${c.plant}</b></div>
+    <div class="kv"><small>Days to harvest</small><b>${c.days}</b></div>
+    <div class="kv"><small>Soil</small><b>${c.soil}</b></div>
+    <div class="kv" style="margin:0"><small>Care tips</small><b style="font-weight:500">${c.tips}</b></div></div></div>
+  <div class="grid g2 mt">${cc('Growth stages','Typical days in each stage',stagesHTML(k))}${cc('Water needs by stage','Relative need (%)',chart(lineChart({labels:CROPX[k].stages.map(s=>s[0]),series:[{name:'Water need (%)',color:'#3b82c4',data:CROPX[k].water,area:true}],fmt:v=>v+'%',unit:'%',legend:false,lp:60,h:190,label:'Water need by stage'})))}</div>
+  <div class="mt">${cc('Best months to plant '+c.name.toLowerCase(),'',CH.calendar([k]))}</div>
+  <div class="mt"><button class="btn lg block" data-plant="${k}">Log planting for this crop</button></div>
+  <div class="mt"><button class="btn soft" data-go="/crops">← Back to crop guide</button></div>`}};
+
+V['/records']=()=>({title:'Farm records',sub:'Your logged farm activities',html:`
+  <button class="btn lg block" data-go="/add">+ Add activity</button>
+  <div class="grid g2 mt">${cc('Activities by type','From your records',CH.recType())}${cc('Activities by plot','From your records',CH.recPlot())}</div>
+  <div class="mt">${cc('Monthly activity trend','Tasks recorded per month',CH.monthly())}</div>
+  <div class="mt">${records.map(r=>`<div class="rec"><div><b>${esc(r.title)}</b><span>${esc(r.plot)}</span></div><span>${esc(r.date)}</span></div>`).join('')||'<p class="sub">No activities yet.</p>'}</div>`});
+
+V['/add']=()=>({title:'Add activity',sub:'Record planting, irrigation, fertilizer or harvest',html:`
+  <form id="af" novalidate>
+  <label class="l" id="l1">Activity</label>
+  <div class="chips" role="group" aria-labelledby="l1" data-grp="type">${['Planting','Irrigation','Fertilizer','Harvest'].map(x=>`<button type="button" class="chip" aria-pressed="${draft.type===x}" data-v="${x}">${x}</button>`).join('')}</div>
+  <label class="l" id="l2">Plot</label>
+  <div class="chips" role="group" aria-labelledby="l2" data-grp="plot">${['North plot','River plot','Garden plot'].map(x=>`<button type="button" class="chip" aria-pressed="${draft.plot===x}" data-v="${x}">${x}</button>`).join('')}</div>
+  <label class="l" for="note">Crop or note (optional)</label>
+  <input class="field" id="note" placeholder="e.g. Corn" value="${esc(draft.note)}" maxlength="60">
+  <div class="mt"><button class="btn lg block" type="submit">Save activity</button></div></form>`,after(){
+    document.querySelectorAll('.chips').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;draft[g.dataset.grp]=b.dataset.v;g.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
+    $('#note').addEventListener('input',e=>draft.note=e.target.value);
+    $('#af').addEventListener('submit',e=>{e.preventDefault();
+      const n=draft.note.trim(),t=draft.type;
+      const title=t==='Planting'?'Planted '+(n||'crop').toLowerCase():t==='Irrigation'?'Irrigated '+(n||'field').toLowerCase():t==='Harvest'?'Harvested '+(n||'crop').toLowerCase():'Applied fertilizer'+(n?' · '+n:'');
+      records=[{title:title.charAt(0).toUpperCase()+title.slice(1),plot:draft.plot,date:todayStr()},...records];store.set('records',records);
+      draft={type:'Planting',plot:'North plot',note:''};toast('Activity saved');go('/records')})}});
+
+V['/alerts']=()=>({title:'Alerts',sub:'Weather warnings, reminders and tips',html:`<div class="grid g2" style="margin-bottom:20px">${cc('Alerts by type','Last 30 days · Sample data',CH.alertsType())}${cc('Alerts this week','Number of alerts per day',CH.alertsWeek())}</div>`+ALERTS.map(a=>`
+  <button class="al ${a.type}" data-go="/alert/${a.id}"><div class="meta"><span class="${alertCls(a.type)}">${a.type}</span><span>${a.when}</span></div><h4>${a.title}</h4><p>${a.short}</p></button>`).join('')});
+
+V['/alert']=id=>{const a=ALERTS.find(x=>x.id===id)||ALERTS[0];return{title:'Alert details',sub:'Full details for this notification',html:`
+  <div class="card" style="border-left:4px solid var(--amber)"><div class="sub" style="font-weight:700;margin:0">${a.type} · ${a.when}</div><h2 style="font-size:20px;margin:8px 0">${a.title}</h2><p style="font-size:14px">${a.long}</p></div>
+  <div class="mt">${btn('/weather','View weather forecast','lg block')}</div>`}};
+
+V['/reports']=()=>{const max=Math.max(...RAIN.map(r=>r[1]));return{title:'Reports & analytics',sub:'Weather and farm activity summaries',html:`
+  ${cc('Rainfall this week','Daily rainfall in mm · Sample data',CH.rainBars())}
+  <div class="grid g2 mt">${cc('Temperature range','Daily min and max · Sample data',CH.temp())}${cc('Cumulative rainfall','Running total this week',CH.cumRain())}</div>
+  <div class="grid g-7-5 mt">${cc('Crop performance','Yield vs target by plot and season (%)',CH.perf())}${cc('Crop health','Condition score by crop',CH.health())}</div>
+  <div class="grid g2 mt">${cc('Soil moisture','Last 14 days · Sample data',CH.soil())}${cc('Water use by plot','Irrigation this month (m³)',hbar([{label:'North plot',value:120},{label:'River plot',value:310},{label:'Garden plot',value:60}],{name:'m³',fmt:v=>v+' m³'}))}</div>
+  <div class="mt">${cc('Farm activity calendar','Last 26 weeks · Sample data',CH.heat())}</div>
+  <h3 class="sec">Export reports</h3>
+  <div class="mt-s">${REPORTS.map(r=>`<div class="rep"><div><b>${r.name}</b><span>${r.sub}</span></div><button class="btn soft" data-export="${r.id}">Export</button></div>`).join('')}</div>`}};
+
+V['/export']=()=>{const r=lastExport||REPORTS[0];return{title:'Report export',sub:'Your report is ready',html:`
+  <h2 style="font-size:20px">Export complete</h2>
+  <p style="margin:8px 0 18px;color:var(--muted);font-size:14px;max-width:640px">Your report was prepared as a CSV file you can open in Excel or Google Sheets. If the download did not start, use the button below.</p>
+  <div class="card" style="padding:14px"><b>${r.name}</b><p class="sub" style="font-size:13px;margin:10px 0 6px">Date range: Last 7 days</p><p class="sub" style="font-size:13px;margin:0">CSV · ${r.rows||0} rows</p></div>
+  <div class="note mt-s">Prototype note: reports use sample data and your saved farm records. Real exports will use live farm data.</div>
+  <div class="mt" style="display:flex;gap:12px;flex-wrap:wrap"><button class="btn lg" data-redl>Download again</button><button class="btn lg soft" data-go="/reports">Back to reports</button></div>`}};
+
+V['/map']=()=>({title:'Farm map',sub:'Locate your registered plots',html:`
+  <label class="l" for="pq">Search farm plot</label>
+  <input class="field" id="pq" type="search" placeholder="Search plot…" autocomplete="off">
+  <div class="map mt-s"><svg viewBox="0 0 330 250" role="img" aria-label="Farm map preview" preserveAspectRatio="xMidYMid slice" style="max-height:340px;width:100%">
+    <rect width="330" height="250" fill="#dcebd2"/>
+    <rect x="0" y="112" width="328" height="16" rx="6" fill="#f4f0e4"/><rect x="112" y="0" width="15" height="250" rx="6" fill="#f4f0e4"/>
+    <rect x="248" y="0" width="18" height="250" rx="6" fill="#a9d2ea"/>
+    <g id="plots">
+      <rect data-p="1" x="15" y="24" width="83" height="73" rx="8" fill="#9ccc84"/><rect data-p="2" x="143" y="23" width="88" height="75" rx="8" fill="#b9d97a"/>
+      <rect x="22" y="151" width="80" height="78" rx="8" fill="#8fc47b"/><rect data-p="3" x="143" y="151" width="88" height="78" rx="8" fill="#c6e09a"/>
+    </g>
+    <g font-size="9" font-weight="700" fill="#1a2e24"><text x="23" y="42">North plot</text><text x="153" y="42">East plot</text><text x="31" y="168">South plot</text></g>
+    ${[[1,60,71],[2,185,71],[3,61,197]].map(m=>`<g class="mk drop" data-m="${m[0]}" style="animation-delay:${.4+m[0]*.15}s"><circle class="pulse" cx="${m[1]}" cy="${m[2]}" r="13"/><circle cx="${m[1]}" cy="${m[2]}" r="13" fill="#0a6b47" stroke="#fff" stroke-width="2"/><text x="${m[1]}" y="${m[2]+4}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${m[0]}</text></g>`).join('')}
+    <circle cx="300" cy="26" r="14" fill="#fff"/><text x="300" y="31" text-anchor="middle" font-size="12" font-weight="700" fill="#0a6b47">N</text></svg></div>
+  <p class="sub mt-s" style="font-size:10px">Map preview · Sample layout</p>
+  <h3 class="sec" style="font-size:13px">Registered plots</h3><div id="plotlist"></div>
+  <div class="grid g2 mt">${cc('Plot area','Hectares per plot',chart(donut({items:[{label:'North Plot',value:1.2,color:'#0a6b47'},{label:'River Plot',value:2.0,color:'#3b82c4'},{label:'Garden Plot',value:0.4,color:'#e0a526'}],center:'3.6',sub:'hectares',unit:'ha',label:'Plot area'})))}${cc('Soil moisture by plot','Current reading (%)',hbar([{label:'North Plot',value:58},{label:'River Plot',value:74},{label:'Garden Plot',value:49,color:'#e0a526'}],{max:100,name:'Moisture',fmt:v=>v+'%'}))}</div>`,after(){
+    const draw=q=>{const f=PLOTS.filter(p=>p.name.toLowerCase().includes(q.toLowerCase()));
+      $('#plotlist').innerHTML=f.length?f.map(p=>`<button class="plot" data-pick="${p.n}"><span class="n">${p.n}</span><div><b>${p.name}</b><span>${p.sub}</span></div><span class="go">Select</span></button>`).join(''):'<p class="sub">No plots found.</p>'};
+    draw('');$('#pq').addEventListener('input',e=>draw(e.target.value));
+    const sel=n=>{document.querySelectorAll('#plots [data-p]').forEach(r=>r.setAttribute('stroke',r.dataset.p==n?'#0a6b47':'none'));document.querySelectorAll('#plots [data-p]').forEach(r=>r.setAttribute('stroke-width',3))};
+    $('#view').onclick=e=>{const m=e.target.closest('[data-m],[data-pick]');if(m){const n=m.dataset.m||m.dataset.pick;sel(n);toast(PLOTS[n-1].name+' selected')}};}});
+
+V['/admin']=()=>({title:'Administration',sub:'Manage farm data and settings',html:`
+  <h2 style="font-size:17px">Admin overview</h2><p class="sub" style="margin-bottom:16px">Sample statistics for the prototype</p>
+  <div class="grid g2" style="gap:14px">${[['Registered farmers','128'],['Crop records','342'],['Farm activities',String(1180+records.length)],['Open alerts','7']].map(s=>`<div class="card stat"><span>${s[0]}</span><b>${s[1]}</b></div>`).join('')}</div>
+  <div class="grid g2 mt">${cc('Registered farmers','Growth over 6 months',CH.growth())}${cc('Alerts by type','Last 30 days · Sample data',CH.alertsType())}</div>
+  <div class="grid g2 mt">${cc('Crops registered','Farms growing each crop',CH.adminCrops())}${cc('Farm activities per month','All farmers · Sample data',CH.monthly())}</div>
+  <h3 class="sec" style="font-size:16px">Management</h3>
+  ${[['User management','Farmer accounts and roles','/admin'],['Farm data management','Plots, crops and records','/records'],['Weather alert settings','Thresholds and notifications','/alerts'],['Reports and analytics','Exports and summaries','/reports']].map(r=>`<button class="plot" data-go="${r[2]}"><div><b>${r[0]}</b><span>${r[1]}</span></div><span class="go">Open →</span></button>`).join('')}
+  <div class="api"><b>Planned API integrations</b><span>OpenWeatherMap · Maps · SMS alerts</span></div>`});
+
+
+/* ---------- AI assistant ---------- */
+let ai=Object.assign({key:'',model:'claude-haiku-5-5',proxy:''},store.get('ai',{}));
+let chat={msgs:store.get('chat',[]),busy:false,ctrl:null,stop:false};
+const SUGS=['Should I plant corn this weekend?','When should I irrigate this week?','How do I protect crops from heavy rain?','Summarize my recent farm activities','Tell me about rice'];
+const WELCOME='Hello! I’m your farm assistant 🌱\n\nAsk me about **planting**, **watering**, **weather**, **alerts** or your **farm records**.';
+const aiLive=()=>!!(ai.key||ai.proxy);
+const persist=()=>store.set('chat',chat.msgs.slice(-40));
+
+function md(s){
+  const L=esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?=[^*\w]|$)/g,'$1<em>$2</em>').replace(/(^|[\s(])_(.+?)_(?=[\s).,!?]|$)/g,'$1<em>$2</em>').split('\n');
+  let out='',list=null;
+  const close=()=>{if(list){out+=`</${list}>`;list=null}};
+  for(const ln of L){
+    let m;
+    if((m=ln.match(/^\s*[-*•]\s+(.*)/))){if(list!=='ul'){close();out+='<ul>';list='ul'}out+=`<li>${m[1]}</li>`}
+    else if((m=ln.match(/^\s*\d+[.)]\s+(.*)/))){if(list!=='ol'){close();out+='<ol>';list='ol'}out+=`<li>${m[1]}</li>`}
+    else if(!ln.trim()){close()}
+    else{close();out+=`<p>${ln.replace(/^#+\s*/,'<b>')+(/^#+\s*/.test(ln)?'</b>':'')}</p>`}
+  }
+  close();return out;
+}
+
+function systemPrompt(){
+  const data={crops:CROPS,weather:{now:'29°C partly cloudy, humidity 78%',forecast:FORECAST.map(f=>({day:f[0],tempC:f[1],rainChancePct:f[2]})),weeklyRainfallMm:RAIN},
+    alerts:ALERTS.map(a=>({type:a.type,title:a.title,detail:a.long})),
+    plots:PLOTS.map(x=>x.name+' – '+x.sub),recentActivities:records.slice(0,10),
+    upcoming:['Rice · Irrigation – tomorrow – North plot','Corn · Fertilizing – Friday – River plot','Banana · Inspection – Saturday – East plot']};
+  return 'You are the AgriMonitor Assistant, a friendly helper for small-scale farmers inside a farm management app. '+
+   'Use simple, clear, practical language and keep answers short (under 150 words) unless asked for more. Use short bullet points when giving steps. '+
+   'Base advice on the farm data below (sample data) and mention when weather affects the advice. '+
+   'Do not give pesticide or chemical dosages; suggest contacting the local agriculture officer for those. If you are unsure, say so. '+
+   "Today's date: "+new Date().toDateString()+'.\nFARM DATA:\n'+JSON.stringify(data);
+}
+
+function localAnswer(q){
+  const t=' '+q.toLowerCase()+' ',has=(...w)=>w.some(x=>t.includes(x));
+  const crop=Object.values(CROPS).find(c=>t.includes(c.name.toLowerCase()));
+  if(has(' hello',' hi ',' hey','good morning','good day'))return 'Hello! 👋 How can I help your farm today? You can ask about planting, irrigation, weather, alerts or your records.';
+  if(has('thank'))return 'You’re welcome! Ask me anytime. 🌾';
+  if(has('plant','sow','seed')&&!has('plant care')){
+    let a='**Planting advice**\n- Wait until **Sunday**. Heavy rain on Saturday (80% chance) may wash away new seeds.\n- Sunday to Tuesday looks dry – a good window for corn.';
+    if(crop)a+=`\n- ${crop.name}: ideal planting is *${crop.plant.toLowerCase()}*, harvest in about ${crop.days} days.`;
+    return a+'\n\nWhen you plant, log it under **Farm records** so you can track it.';}
+  if(has('irrigat','water','dry'))return '**Irrigation advice**\n- Skip watering **Friday and Saturday** – rain will cover it.\n- Rain is expected in about 18 hours, so you can save water today.\n- Check drainage so fields don’t stay flooded after the rain.';
+  if(has('fertiliz','fertilis'))return '**Fertilizer advice**\n- Avoid applying fertilizer before heavy rain – it washes away and is wasted.\n- Your corn fertilizing is planned for Friday (River plot). Consider moving it to **Sunday or Monday**.\n- For exact amounts, ask your local agriculture officer.';
+  if(has('protect','typhoon','storm','wind','flood','drain','heavy rain'))return '**Before heavy rain and strong winds (Saturday)**\n- Clear drainage canals and check field edges.\n- Secure or support young plants and banana stalks.\n- Delay planting and fertilizing.\n- Harvest ripe produce early if you can.\n- Keep tools and inputs in a dry place.';
+  if(has('forecast','weather','temperature','rain','hot','humid'))return `**Weather (sample data)**\nNow: 29°C, partly cloudy, humidity 78%.\n${FORECAST.map(f=>`- ${f[0]}: ${f[1]}°C, ${f[2]}% chance of rain`).join('\n')}\n\nRain is heaviest on **Saturday**. Plan field work around it.`;
+  if(has('alert','warning','notif'))return '**Active alerts**\n'+ALERTS.map(a=>`- **${a.title}** (${a.type.toLowerCase()}, ${a.when}) – ${a.short}`).join('\n');
+  if(has('record','activit','logged','summar','history','done'))return `**Your recent activities** (${records.length} records)\n`+records.slice(0,6).map(r=>`- ${r.title} · ${r.plot} · ${r.date}`).join('\n')+'\n\nUse **Add activity** in Farm records to log more.';
+  if(crop)return `**${crop.name}**\n- Water needs: ${crop.water}\n- Ideal planting: ${crop.plant}\n- Days to harvest: ${crop.days}\n- Soil: ${crop.soil}\n- Care tips: ${crop.tips}`;
+  if(has('harvest'))return 'Harvest timing depends on the crop: tomato 70–90 days, corn 85–100, rice 110–150, banana 270–365. Tell me the crop and I’ll give details.';
+  if(has('crop','guide'))return 'I have guides for **Rice, Corn, Banana and Tomato**. Ask about any of them, for example “Tell me about corn”.';
+  return 'I can help with **planting**, **irrigation**, **fertilizer**, **weather**, **alerts**, **crop guides** and **your records**. Try one of the suggestions below.\n\n_Tip: add an API key in ⚙ settings to unlock full AI answers._';
+}
+
+async function streamClaude(msgs,onText,signal){
+  const url=ai.proxy||'https://api.anthropic.com/v1/messages';
+  const headers={'content-type':'application/json'};
+  if(!ai.proxy){headers['x-api-key']=ai.key;headers['anthropic-version']='2023-06-01';headers['anthropic-dangerous-direct-browser-access']='true'}
+  const res=await fetch(url,{method:'POST',headers,signal,body:JSON.stringify({model:ai.model,max_tokens:800,system:systemPrompt(),stream:true,messages:msgs})});
+  if(!res.ok){let m='';try{m=(await res.json()).error.message}catch(e){}throw new Error(m||('HTTP '+res.status))}
+  if((res.headers.get('content-type')||'').includes('application/json')){
+    const j=await res.json();const t=j.reply||(j.content&&j.content[0]&&j.content[0].text)||'';onText(t);return t}
+  const rd=res.body.getReader(),dec=new TextDecoder();let buf='',full='';
+  for(;;){
+    const {done,value}=await rd.read();if(done)break;
+    buf+=dec.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop();
+    for(const ln of lines){
+      if(!ln.startsWith('data:'))continue;const d=ln.slice(5).trim();if(!d||d==='[DONE]')continue;
+      try{const j=JSON.parse(d);
+        if(j.type==='content_block_delta'&&j.delta&&j.delta.text){full+=j.delta.text;onText(full)}
+        else if(j.type==='error')throw new Error(j.error&&j.error.message||'Stream error');
+      }catch(e){if(e.message&&!(e instanceof SyntaxError))throw e}
+    }
+  }
+  return full;
+}
+
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const botHTML=(txt,cur)=>`<div class="av">🌱</div><div class="bub${cur?' cur':''}">${md(txt)}</div>`;
+function scrollDown(){const m=$('#msgs');if(m)m.scrollTop=m.scrollHeight}
+function addMsg(r,t,cur){
+  const m=$('#msgs');if(!m)return null;
+  const d=document.createElement('div');d.className='msg '+r;
+  d.innerHTML=r==='bot'?botHTML(t,cur):`<div class="bub">${esc(t).replace(/\n/g,'<br>')}</div>`;
+  m.appendChild(d);scrollDown();return d;
+}
+function setBusy(b){
+  chat.busy=b;const s=$('#csend'),i=$('#cin');if(!s)return;
+  s.classList.toggle('stop',b);s.textContent=b?'■':'➤';s.setAttribute('aria-label',b?'Stop':'Send');
+  $('#sugs').style.display=b?'none':'';
+}
+async function sendChat(text){
+  text=(text||'').trim();if(!text||chat.busy)return;
+  chat.msgs.push({r:'user',t:text});persist();addMsg('user',text);
+  const inp=$('#cin');inp.value='';inp.style.height='';
+  setBusy(true);chat.stop=false;
+  const typing=addMsg('bot','');typing.id='typing';typing.querySelector('.bub').innerHTML='<span class="dots"><i></i><i></i><i></i></span>';
+  const hist=chat.msgs.slice(-20).map(m=>({role:m.r==='bot'?'assistant':'user',content:m.t}));
+  while(hist.length&&hist[0].role!=='user')hist.shift();
+  let reply='',err=null,el=null;
+  if(aiLive()&&navigator.onLine){
+    chat.ctrl=new AbortController();
+    try{
+      reply=await streamClaude(hist,t=>{
+        reply=t;
+        if(!el){typing.remove();el=addMsg('bot',t,true)}
+        else if(el.isConnected){el.querySelector('.bub').innerHTML=md(t);el.querySelector('.bub').classList.add('cur');scrollDown()}
+      },chat.ctrl.signal);
+      if(!reply)throw new Error('Empty reply');
+    }catch(e){if(e.name==='AbortError'){reply=reply||'(stopped)'}else{err=e;reply=''}}
+    if(el&&el.isConnected){const b=el.querySelector('.bub');b.classList.remove('cur');b.innerHTML=md(reply)}
+  }
+  if(!reply){            // offline helper (no key, offline, or API error)
+    reply=localAnswer(text)+(err?`\n\n_Claude couldn’t be reached (${err.message}). Showing the offline helper._`:'');
+    await sleep(450);typing.remove();el=addMsg('bot','',true);
+    const words=reply.split(/(\s+)/);let acc='';
+    for(let i=0;i<words.length&&!chat.stop;i++){acc+=words[i];if(el.isConnected)el.querySelector('.bub').innerHTML=md(acc);if(i%3===0){scrollDown();await sleep(22)}}
+    if(chat.stop)reply=acc;
+    if(el.isConnected){const b=el.querySelector('.bub');b.classList.remove('cur');b.innerHTML=md(reply)}
+  }
+  if(typing.isConnected)typing.remove();
+  chat.msgs.push({r:'bot',t:reply});persist();chat.ctrl=null;setBusy(false);
+  if($('#cin'))$('#cin').focus({preventScroll:true});
+}
+function chatStatus(){
+  const live=aiLive()&&navigator.onLine,s=$('#cstat');if(!s)return;
+  s.innerHTML=`<i class="dot${live?'':' off'}"></i>${live?'Claude · online':aiLive()?'Offline · helper mode':'Built-in helper · add a key for full AI'}`;
+}
+V['/assistant']=()=>({title:'AI assistant',sub:'Ask anything about your crops, weather and farm work',html:`
+  <div class="chatbox">
+    <div class="chead"><div class="cav">🌱</div><div><b>AgriMonitor Assistant</b><small id="cstat"></small></div>
+      <div class="cact"><button id="cset" title="Settings" aria-label="Settings">⚙</button><button id="cclr" title="Clear chat" aria-label="Clear chat">🗑</button></div></div>
+    <div class="msgs" id="msgs" aria-live="polite"></div>
+    <div class="sugs" id="sugs">${SUGS.map(s=>`<button type="button">${s}</button>`).join('')}</div>
+    <div class="comp"><textarea id="cin" rows="1" placeholder="Ask about crops, weather, irrigation…" aria-label="Message"></textarea>
+      <button class="mic" id="mic" type="button" title="Speak" aria-label="Speak" hidden>🎤</button>
+      <button class="send" id="csend" type="button" aria-label="Send">➤</button></div>
+  </div>
+  <dialog class="dlg" id="aiset"><h3>AI assistant settings</h3>
+    <p class="sub">Connect Claude for full answers. Without it, the built-in helper answers from your farm data.</p>
+    <label class="l" for="k">Anthropic API key</label><input class="field" id="k" type="password" placeholder="sk-ant-…" autocomplete="off">
+    <label class="l" for="mdl">Model</label><input class="field" id="mdl" placeholder="claude-haiku-5-5">
+    <label class="l" for="px">Proxy URL (optional)</label><input class="field" id="px" type="url" placeholder="https://your-server.com/api/chat">
+    <div class="note mt-s" style="font-size:12px">The key is stored only in this browser. For a public site, use a proxy URL instead so the key never reaches users’ devices – it receives the same request as the Anthropic Messages API.</div>
+    <div class="acts"><button class="btn lg" id="ksave" type="button">Save</button><button class="btn lg soft" id="kcancel" type="button">Cancel</button><button class="btn lg soft" id="kclear" type="button" style="margin-left:auto">Remove key</button></div></dialog>`,
+  after(){
+    const m=$('#msgs');
+    m.innerHTML='';addMsg('bot',WELCOME);
+    chat.msgs.forEach(x=>{const d=addMsg(x.r,x.t);if(d)d.style.animation='none'});
+    scrollDown();chatStatus();
+    const inp=$('#cin');
+    inp.addEventListener('input',()=>{inp.style.height='auto';inp.style.height=Math.min(inp.scrollHeight,130)+'px'});
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat(inp.value)}});
+    $('#csend').onclick=()=>{if(chat.busy){chat.stop=true;chat.ctrl&&chat.ctrl.abort()}else sendChat(inp.value)};
+    $('#sugs').onclick=e=>{const b=e.target.closest('button');if(b)sendChat(b.textContent)};
+    $('#cclr').onclick=()=>{if(confirm('Clear this conversation?')){chat.msgs=[];persist();m.innerHTML='';addMsg('bot',WELCOME);toast('Chat cleared')}};
+    const dlg=$('#aiset');
+    $('#cset').onclick=()=>{$('#k').value=ai.key;$('#mdl').value=ai.model;$('#px').value=ai.proxy;dlg.showModal()};
+    $('#kcancel').onclick=()=>dlg.close();
+    $('#ksave').onclick=()=>{ai={key:$('#k').value.trim(),model:$('#mdl').value.trim()||'claude-haiku-5-5',proxy:$('#px').value.trim()};store.set('ai',ai);dlg.close();chatStatus();toast(aiLive()?'Claude connected':'Using built-in helper')};
+    $('#kclear').onclick=()=>{ai.key='';ai.proxy='';store.set('ai',ai);$('#k').value='';$('#px').value='';chatStatus();toast('Key removed')};
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition,mic=$('#mic');
+    if(SR){mic.hidden=false;let rec=null;
+      mic.onclick=()=>{
+        if(rec){rec.stop();return}
+        rec=new SR();rec.lang=navigator.language||'en-US';rec.interimResults=true;
+        rec.onresult=e=>{inp.value=[...e.results].map(r=>r[0].transcript).join('');inp.dispatchEvent(new Event('input'))};
+        rec.onend=()=>{mic.classList.remove('rec');rec=null;if(inp.value.trim())inp.focus()};
+        rec.onerror=()=>{mic.classList.remove('rec');rec=null};
+        mic.classList.add('rec');rec.start()};}
+    if(!matchMedia('(pointer:coarse)').matches)inp.focus({preventScroll:true});
+  }});
+addEventListener('online',chatStatus);addEventListener('offline',chatStatus);
+
+/* ---------- router ---------- */
+function route(){
+  document.body.classList.remove('open');
+  const h=(location.hash||'#/').slice(1)||'/';
+  const parts=h.split('/').filter(Boolean);
+  const base='/'+(parts[0]||''); const arg=parts[1];
+  pending=[];
+  const fn=V[base]||V['/'];
+  const out=fn(arg);
+  $('#title').textContent=out.title;$('#subtitle').textContent=out.sub;
+  document.title=out.title+' · AgriMonitor';
+  document.body.classList.toggle('on-chat',base==='/assistant');
+  $('#badge').textContent='My farm · '+(base==='/'?'Farm dashboard':out.title);
+  const v=$('#view');v.style.animation='none';void v.offsetWidth;v.style.animation='';
+  v.innerHTML=out.html;
+  const activeBase={'/crop':'/crops','/alert':'/alerts','/add':'/records','/export':'/reports'}[base]||base;
+  $('#nav').innerHTML=NAV.map(n=>`<a href="#${n[0]}" class="${n[0]===activeBase?'on':''}" ${n[0]===activeBase?'aria-current="page"':''}>${n[1]}</a>`).join('');
+  if(out.after)out.after();
+  mountCharts();
+  animateView();
+  window.scrollTo({top:0});
+}
+addEventListener('hashchange',route);
+
+/* ---------- global actions ---------- */
+function csv(r){
+  let rows;
+  if(r.id==='weather')rows=[['Day','Rainfall (mm)'],...RAIN];
+  else if(r.id==='activity')rows=[['Activity','Plot','Date'],...records.map(x=>[x.title,x.plot,x.date])];
+  else rows=[['Plot','Crop','Status'],['North Plot','Corn','Needs monitoring'],['River Plot','Rice','Growing well'],['Garden Plot','Tomato','Growing well']];
+  r.rows=rows.length-1;
+  return rows.map(a=>a.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+}
+function download(r){
+  const b=new Blob([csv(r)],{type:'text/csv'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download=r.id+'-report.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go);return}
+  const p=e.target.closest('[data-plant]');if(p){const c=CROPS[p.dataset.plant];draft={type:'Planting',plot:'North plot',note:c.name};go('/add');return}
+  const x=e.target.closest('[data-export]');if(x){lastExport=REPORTS.find(r=>r.id===x.dataset.export);download(lastExport);go('/export');return}
+  if(e.target.closest('[data-redl]')&&lastExport){download(lastExport);toast('Download started')}
+});
+$('#burger').onclick=()=>document.body.classList.toggle('open');
+$('#scrim').onclick=()=>document.body.classList.remove('open');
+addEventListener('keydown',e=>{if(e.key==='Escape')document.body.classList.remove('open')});
+
+/* ---------- PWA ---------- */
+const setOff=()=>document.body.classList.toggle('off',!navigator.onLine);
+addEventListener('online',setOff);addEventListener('offline',setOff);setOff();
+let deferred;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('#install').hidden=false});
+$('#install').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('#install').hidden=true};
+addEventListener('appinstalled',()=>{$('#install').hidden=true;toast('AgriMonitor installed')});
+if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
+  addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+
+route();
+})();
+</script>
+</body>
+</html>
