@@ -1,0 +1,64 @@
+/* StudyGame look and motion for AgriMonitor. Loaded after the inline styles. */
+:root{--bg:#f5f4f0;--card:#fff;--soft:#f7f8f7;--line:#e6e7e2;--text:#25352f;--muted:#7d8984;--green:#315f53;--green-2:#e1ede7;--green-3:#eef2ef;--ease:cubic-bezier(.2,.7,.2,1);--font:Urbanist,system-ui,sans-serif}
+html,body{height:auto;min-height:100%}body{font-size:15px;overflow-x:hidden}
+.app{grid-template-columns:260px minmax(0,1fr)}
+.side{top:12px;margin:12px 0 12px 12px;height:calc(100vh - 24px);border:1px solid var(--line);border-radius:20px;background:var(--card)}
+.nav{gap:2px}.cap{margin-top:22px}
+.nav a{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:14px;color:var(--muted);background:transparent;font-weight:600}
+.nav a:hover{padding-left:10px;background:var(--soft);color:var(--text)}
+.nav a.on{background:var(--green-2);color:var(--green)}.nav a.on::before{display:none}
+.nav svg,.bnav svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.nav svg{box-sizing:content-box;padding:7px;border-radius:10px;background:var(--green-3);transition:transform .3s var(--ease)}
+.nav a:hover svg{transform:scale(1.08) rotate(-4deg)}.nav a.on svg{background:var(--green);color:#fff}
+.top{top:12px;margin:12px 20px 0;border:1px solid var(--line);border-radius:999px;background:var(--card);min-height:72px;padding:10px 18px 10px 28px;box-shadow:0 10px 28px #1b2d2614;transition:box-shadow .35s,min-height .35s}
+.top.scrolled{min-height:64px;box-shadow:0 14px 34px #1b2d262e}
+.badge{border-radius:999px}
+.tt{width:42px;height:42px;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;font-size:18px}
+.card,.crop,.reco,.al,.rec,.rep,.plot,.chatbox{background:var(--card);border:1px solid var(--line);border-radius:18px}
+.al{border-left:4px solid var(--green)}.al.WARNING{border-left-color:var(--amber)}.al.REMINDER{border-left-color:var(--blue)}
+.field,.chip,.comp textarea{border-radius:14px;background:var(--card);color:var(--text)}
+.btn,.btn.lg{border-radius:999px}.btn:hover{transform:translateY(-2px);box-shadow:0 10px 24px #315f5352}
+.stat{position:relative;overflow:hidden}
+.stat::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(220px circle at var(--x,50%) var(--y,50%),#315f532b,transparent 70%)}
+.stat:hover::after{opacity:1}
+.view .st{animation:sgUp .55s var(--ease) calc(var(--i,0)*60ms) forwards}
+@keyframes sgUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+#sgp{position:fixed;left:0;top:0;width:100%;height:3px;background:#557b70;transform:scaleX(0);transform-origin:left;z-index:60;pointer-events:none}
+.fab{background:var(--green)}
+/* splash */
+.splash{background:radial-gradient(circle at 50% 42%,#1f6b55,#103c30 38%,#071a15 78%,#030c0a);cursor:pointer}
+.splash::before{content:"";position:absolute;width:min(90vw,560px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#4ade8055,#22c55e22 45%,transparent 70%);animation:sgGlow 2.8s ease-in-out infinite alternate}
+.splash>*{position:relative}.splash .mark{width:clamp(130px,30vw,200px);height:clamp(130px,30vw,200px);animation:sgPop .75s cubic-bezier(.34,1.56,.64,1) both,sgPulse 2.6s 1s ease-in-out infinite}
+.splash b{margin-top:22px}.splash .lb{display:none}
+.splash small::before{content:"";display:block;width:0;height:1px;margin:16px auto;background:linear-gradient(90deg,transparent,#f0be46b3,transparent);animation:sgLine 1s .6s ease forwards}
+.splash em{margin-top:30px;font-style:normal;font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.6;animation:sgBob 2s 1s ease-in-out infinite}
+@keyframes sgPop{from{opacity:0;transform:scale(.6);filter:blur(12px)}}
+@keyframes sgPulse{50%{transform:scale(1.04);filter:drop-shadow(0 0 40px #4ade80aa)}}
+@keyframes sgGlow{from{opacity:.55;transform:scale(.95)}to{transform:scale(1.05)}}
+@keyframes sgLine{to{width:min(240px,60vw)}}
+@keyframes sgBob{50%{translate:0 6px}}
+/* dark mode */
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e1113;--card:#171c1f;--soft:#1e2528;--line:#2a3236;--text:#e7ecea;--muted:#93a09b;--green-2:#1d3029;--green-3:#222a2d;--amber-bg:#382b1d;--amber:#e8bd86;--blue:#8fc2ee}
+[data-theme=dark] :is(.sun,.fc div){color:var(--text)}
+[data-theme=dark] :is(.chead,.msgs,.sugs,.comp,.msg.bot .bub,.dlg,.al.WARNING){background:var(--card);color:var(--text)}
+[data-theme=dark] :is(.good,.stat b,.now .big,.nav a.on,.sugs button,.reco em,.go,.btn.soft){color:#9ad6c1}
+[data-theme=dark] .toast{color:#0e1113}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+/* phones: floating bottom nav */
+.bnav{display:none}
+@media(max-width:900px){
+.app{grid-template-columns:minmax(0,1fr)}
+.side{top:0;margin:0;height:100%;border-radius:0 24px 24px 0}
+.burger{display:none}
+.top{top:calc(8px + var(--sat));margin:calc(8px + var(--sat)) 8px 0;padding:8px 10px 8px 20px;min-height:62px}
+.content{padding:18px 14px calc(100px + var(--sab))}
+.bnav{display:flex;position:fixed;z-index:25;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:max(8px,var(--sab));padding:6px;background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:0 10px 30px #0003}
+.bnav>*{flex:1;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 10px var(--font);color:var(--muted);background:none;border:0;border-radius:16px;cursor:pointer}
+.bnav .on{background:var(--green-2);color:var(--green)}
+.fab{display:none}.toast{bottom:calc(90px + var(--sab))}
+.chatbox{height:calc(100dvh - 180px - var(--sab) - var(--sat));min-height:360px}
+body.on-chat .content{padding-bottom:calc(86px + var(--sab))}
+.field,.comp textarea{font-size:16px}
+}
+@media(hover:none){.card:hover,.crop:hover,.reco:hover,.al:hover,.rec:hover,.rep:hover,.plot:hover,.btn:hover{transform:none;box-shadow:none}.stat::after{display:none}}
+[data-theme=dark] .bnav .on{color:#9ad6c1}

@@ -5,6 +5,8 @@
 3. Open http://localhost/AgriMonitor/ (no login).
 4. API key for Postman: `php database/make_key.php`, then send header `X-API-Key`.
 
+Optional sample records: import `database/sample_data.sql` once after `schema.sql`. Live weather uses WeatherAPI.com (`api/weather_key.php`), with Open-Meteo as backup.
+
 ## API (`api/index.php`)
 | Method | Query | Action |
 |---|---|---|

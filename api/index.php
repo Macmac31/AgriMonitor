@@ -28,6 +28,8 @@ try {
     if ($gkey !== '' && !preg_match('/^[A-Za-z0-9._\-]{20,200}$/', $gkey)) out(['error' => ['message' => 'That Gemini key looks wrong']], 400);
     if ($gkey === '') $gkey = is_file(__DIR__ . '/key.php') ? require __DIR__ . '/key.php' : getenv('GEMINI_API_KEY');
     if (!$gkey) out(['error' => ['message' => 'AI key missing on server']], 500);
+    session_write_close(); // don't block other requests while the AI is answering
+    set_time_limit(60);
     $contents = array_map(fn($x) => ['role' => ($x['role'] ?? '') === 'assistant' ? 'model' : 'user', 'parts' => [['text' => (string)($x['content'] ?? '')]]], $in['messages'] ?? []);
     $body = ['contents' => $contents, 'systemInstruction' => ['parts' => [['text' => (string)($in['system'] ?? '')]]], 'generationConfig' => ['maxOutputTokens' => 4096]];
     $raw = @file_get_contents('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent', false, stream_context_create(['http' => [
@@ -65,9 +67,12 @@ try {
   $plot = run('SELECT id FROM plots WHERE name=?', [$in['plot'] ?? ''])->fetchColumn();
   $type = run('SELECT id FROM activity_types WHERE name=?', [$in['type'] ?? 'Other'])->fetchColumn();
   if ($title === '' || strlen($title) > 150 || !$plot || !$type) out(['error' => 'Invalid input'], 422);
+  $date = (string)($in['date'] ?? '') ?: date('Y-m-d');
+  $p = DateTime::createFromFormat('!Y-m-d', $date);
+  if (!$p || $p->format('Y-m-d') !== $date) out(['error' => 'Invalid date'], 422);
   setcookie('last_plot', $in['plot'], ['expires' => time() + 2592000, 'httponly' => true, 'samesite' => 'Strict']);
   if ($m === 'POST') {
-    run('INSERT INTO activities (plot_id,type_id,title,activity_date) VALUES (?,?,?,?)', [$plot, $type, $title, date('Y-m-d')]);
+    run('INSERT INTO activities (plot_id,type_id,title,activity_date) VALUES (?,?,?,?)', [$plot, $type, $title, $date]);
     out(['id' => (int)Database::get()->lastInsertId()], 201);
   }
   run('UPDATE activities SET plot_id=?, type_id=?, title=? WHERE id=?', [$plot, $type, $title, $id]);

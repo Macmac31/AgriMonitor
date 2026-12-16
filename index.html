@@ -400,9 +400,11 @@ body.on-chat .content{padding-bottom:20px}
 @media print{.side,.top .burger,.btn,.scrim{display:none!important}.app{display:block}}
 textarea.field,select.field{width:100%}
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
-<div class="splash" id="splash"><div id="splashmark"></div><b>AgriMonitor</b><small>FARM MANAGEMENT</small><div class="lb"><i></i></div></div>
+<div class="splash" id="splash"><div id="splashmark"></div><b>AgriMonitor</b><small>FARM MANAGEMENT</small><div class="lb"><i></i></div><em>Tap to continue</em></div>
 <div class="offline" id="offline">You’re offline – showing saved data</div>
 <div class="app">
   <aside class="side" id="side" aria-label="Main navigation">
@@ -493,8 +495,9 @@ $('#splashmark').innerHTML=MARK('b');
   let seen=false;try{seen=sessionStorage.getItem('agri:splash')}catch(e){}
   if(seen){s.remove();return}
   try{sessionStorage.setItem('agri:splash','1')}catch(e){}
-  setTimeout(()=>s.classList.add('hide'),1700);
-  setTimeout(()=>s.remove(),2300);
+  s.onclick=()=>{s.classList.add('hide');setTimeout(()=>s.remove(),600)};
+  setTimeout(()=>s.classList.add('hide'),2600);
+  setTimeout(()=>s.remove(),3200);
 })();
 
 /* ---------- motion helpers ---------- */
@@ -743,12 +746,12 @@ const stagesHTML=k=>{const st=CROPX[k].stages,tot=st.reduce((a,s)=>a+s[1],0),col
 /* ---------- user-added crops (saved in this browser) ---------- */
 const WATER={Low:35,Medium:65,High:100};
 const clean=v=>String(v||'').replace(/[<>&"]/g,'').trim();
-const EXTRA=[['watering','Watering suggestion'],['fertilizer','Fertilizer suggestion'],['pests','Pest and disease suggestion']];
+const EXTRA=[['weather','Weather suggestion'],['watering','Watering suggestion'],['fertilizer','Fertilizer suggestion'],['pests','Pest and disease suggestion']];
 let myCrops=store.get('crops',[]);
 function regCrop(x){
   CROPS[x.id]={custom:true,name:x.name,water:x.level+' water',level:x.level,plant:x.plant||'Not set',min:x.min,max:x.max,
     days:x.max?(x.min===x.max?String(x.max):x.min+'–'+x.max):'Not set',soil:x.soil||'Not set',tips:x.tips||'No tips added yet.',
-    watering:x.watering,fertilizer:x.fertilizer,pests:x.pests};
+    weather:x.weather,watering:x.watering,fertilizer:x.fertilizer,pests:x.pests};
   CROPX[x.id]={months:Array.from({length:12},(_,i)=>x.months.includes(i)?2:0)};
   if(x.stages){CROPX[x.id].stages=x.stages.map(g=>[g.name,g.days]);CROPX[x.id].water=x.stages.map(g=>g.water)}
 }
@@ -842,17 +845,50 @@ V['/crop']=k=>{const c=CROPS[k];if(!c)return V['/crops']();return{title:`${c.nam
   <div class="mt">${cc('Best months to plant '+c.name.toLowerCase(),'',CH.calendar([k]))}</div>
   <div class="mt"><button class="btn lg block" data-plant="${k}">Log planting for this crop</button></div>
   ${c.custom?`<div class="mt"><button class="btn soft" data-delcrop="${k}">Delete this crop</button></div>`:''}
-  <div class="mt"><button class="btn soft" data-go="/crops">← Back to crop guide</button></div>`}};
+  <div class="mt"><button class="btn soft" data-go="/crops">← Back to crop guide</button></div>`,after(){if(c.custom&&!c.weather)suggestFor(k)}}};
+/* AI writes the suggestions for a saved crop */
+const busyCrops=new Set();
+async function suggestFor(k){
+  if(busyCrops.has(k))return;busyCrops.add(k);toast('✨ AI is writing suggestions…');
+  try{
+    if(!csrf)csrf=(await api('r=session')).csrf;
+    const r=await askGemini('You advise small farmers in Caraga, Philippines. The user sends a crop name. Reply with ONLY a JSON object with the keys tips (care tips), weather, watering, fertilizer, pests. Each is 1-3 short sentences of plain text under 300 characters. No pesticide or chemical dosages.',[{role:'user',content:CROPS[k].name}]);
+    const j=JSON.parse(r.slice(r.indexOf('{'),r.lastIndexOf('}')+1)),x=myCrops.find(c=>c.id===k);
+    if(!x)return;
+    ['tips','weather','watering','fertilizer','pests'].forEach(f=>x[f]=clean(j[f]));
+    store.set('crops',myCrops);regCrop(x);if(location.hash==='#/crop/'+k)route();
+  }catch(e){toast('No AI suggestions yet. Open the crop again to retry.')}
+  finally{busyCrops.delete(k)}
+}
+/* more built-in sample crops */
+[['Eggplant','Dry season',70,90,'Sandy loam',[9,10,11]],['Okra','Early rainy season',55,70,'Loam',[3,4,5]],['String beans','Early dry season',50,70,'Well-drained loam',[10,11,0]],
+ ['Sweet potato','Start of dry season',90,120,'Sandy loam',[10,11,0]],['Cassava','Start of rainy season',270,360,'Loose loam',[4,5]]].forEach(([name,plant,min,max,soil,months])=>{
+  if(Object.values(CROPS).some(c=>c.name.toLowerCase()===name.toLowerCase()))return;
+  const id=name.toLowerCase().replace(' ','-');
+  regCrop({id,name,plant,min,max,soil,months,level:'Medium',tips:'Keep the field weeded and well drained.'});CROPS[id].custom=false});
+/* weather warnings and reminders from the live forecast */
+function forecastAlerts(){
+  const wet=FORECAST.filter(f=>f[2]>=70).map(f=>f[0]),hot=FORECAST.filter(f=>f[1]>=33).map(f=>f[0]);
+  const mk=(id,type,title,text)=>({id,type,title,when:'From forecast',short:text,long:text});
+  const list=[];
+  if(wet.length)list.push(mk('f-rain','WARNING','Heavy rain likely: '+wet.join(', '),'Clear drainage and delay fertilizing on these days.'));
+  if(hot.length)list.push(mk('f-heat','WARNING','Hot days: '+hot.join(', '),'Water early in the morning or late in the afternoon.'));
+  if(!wet.length)list.push(mk('f-dry','REMINDER','No heavy rain in the forecast','Check soil moisture and water as needed.'));
+  const keep=ALERTS.filter(a=>!['rain','irr','win'].includes(a.id)&&!String(a.id).startsWith('f-'));
+  ALERTS.splice(0,ALERTS.length,...list,...keep);
+}
 
 V['/addcrop']=()=>({title:'Add crop',sub:'Add a crop and its details',html:`
   <form id="cf" class="card">
+  <p class="sub" id="sgst" aria-live="polite">Type a crop name and AI will suggest the details. Check them before saving.</p>
   ${[['name','Crop name','e.g. Eggplant','required maxlength="30"'],['plant','Ideal planting','e.g. Dry season','maxlength="60"'],['min','Days to harvest (from)','e.g. 70','type="number" min="1" max="1000"'],['max','Days to harvest (to)','e.g. 90','type="number" min="1" max="1000"'],['soil','Soil','e.g. Sandy loam','maxlength="60"']].map(([f,l,p,at])=>`<label class="l mt" for="f-${f}">${l}</label><input class="field" id="f-${f}" name="${f}" placeholder="${p}" ${at}>`).join('')}
   <label class="l mt" for="f-level">Water need</label><select class="field" id="f-level" name="level"><option>Low</option><option selected>Medium</option><option>High</option></select>
   <label class="l mt">Best planting months</label><div style="display:flex;flex-wrap:wrap;gap:4px 14px">${MONTHS.map((m,i)=>`<label style="min-height:32px"><input type="checkbox" name="month" value="${i}"> ${m}</label>`).join('')}</div>
-  ${[['tips','Care tips'],...EXTRA].map(([f,l])=>`<label class="l mt" for="f-${f}">${l}</label><textarea class="field" id="f-${f}" name="${f}" rows="2" maxlength="300"></textarea>`).join('')}
+  <p class="sub mt">After you save, AI writes the care, weather, watering, fertilizer and pest suggestions.</p>
   <div class="mt"><button class="btn lg block" type="submit">Save crop</button></div></form>
   <div class="mt"><button class="btn soft" data-go="/crops">← Back to crop guide</button></div>`,after(){
     const form=$('#cf');
+    autoSuggest(form);
     form.addEventListener('submit',e=>{e.preventDefault();
       const d=new FormData(form),x={id:'c'+Date.now(),months:d.getAll('month').map(Number)};
       ['name','plant','soil','level','tips','watering','fertilizer','pests'].forEach(f=>x[f]=clean(d.get(f)));
@@ -862,6 +898,50 @@ V['/addcrop']=()=>({title:'Add crop',sub:'Add a crop and its details',html:`
       if(Object.values(CROPS).some(c=>c.name.toLowerCase()===x.name.toLowerCase())){toast('That crop is already in the guide');return}
       myCrops.push(x);store.set('crops',myCrops);regCrop(x);toast('Crop added');go('/crop/'+x.id)});
   }});
+
+/* AI suggestions for the Add crop form. Fields you edit yourself are never overwritten. */
+function autoSuggest(form){
+  const nameIn=form.elements.name,status=$('#sgst'),mine=new Set();
+  const text=['plant','min','max','soil','level'];
+  let timer,ctrl,last='';
+  const mark=e=>{if(e.target!==nameIn)mine.add(e.target.name)};
+  form.addEventListener('input',mark);form.addEventListener('change',mark);
+  const fill=s=>{
+    text.forEach(f=>{const el=form.elements[f];if(mine.has(f))return;
+      let v=s?String(s[f]??'').slice(0,el.maxLength>0?el.maxLength:300):'';
+      if(f==='level')v=['Low','Medium','High'].includes(v)?v:'Medium';
+      el.value=v});
+    if(!mine.has('month'))form.querySelectorAll('[name=month]').forEach(c=>c.checked=!!s&&Array.isArray(s.months)&&s.months.map(Number).includes(+c.value+1));
+  };
+  async function run(){
+    clearTimeout(timer);
+    const name=nameIn.value.trim();
+    if(name.toLowerCase()===last)return;
+    if(ctrl)ctrl.abort();
+    if(last)fill(null); // remove the previous crop's suggestions
+    last=name.toLowerCase();
+    if(name.length<3){status.textContent='Type a crop name and AI will suggest the details.';return}
+    const mineCtrl=ctrl=new AbortController();
+    status.textContent='✨ Getting suggestions for '+name+'…';
+    try{
+      const reply=await askGemini('You help small farmers in the Philippines (Caraga region). The user sends a crop name. Reply with ONLY a JSON object, no other text, with keys: '+
+        'valid (boolean, false if it is not a crop), plant (ideal planting season, under 60 characters), min and max (days from planting to first harvest, whole numbers from 1 to 1000; leave empty if it takes longer), '+
+        'soil (under 60 characters), level ("Low", "Medium" or "High" water need), months (array of best planting months, 1-12). '+
+        '',
+        [{role:'user',content:name}],mineCtrl.signal);
+      if(mineCtrl!==ctrl||!form.isConnected)return;
+      const s=JSON.parse(reply.slice(reply.indexOf('{'),reply.lastIndexOf('}')+1));
+      if(s.valid===false){status.textContent='“'+name+'” does not look like a crop. Check the spelling.';return}
+      fill(s);status.textContent='✨ Suggested by AI. Please check before saving.';
+    }catch(e){
+      if(mineCtrl!==ctrl||!form.isConnected)return;
+      last='';status.textContent='Could not get suggestions ('+e.message+'). Press Enter in Crop name to retry, or fill in the form yourself.';
+    }
+  }
+  nameIn.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(run,1500)});
+  nameIn.addEventListener('change',run);
+  nameIn.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();run()}});
+}
 
 V['/records']=()=>({title:'Farm records',sub:'Your logged farm activities',html:`
   <button class="btn lg block" data-go="/add">+ Add activity</button>
@@ -877,14 +957,16 @@ V['/add']=()=>({title:'Add activity',sub:'Record planting, irrigation, fertilize
   <div class="chips" role="group" aria-labelledby="l2" data-grp="plot">${['North plot','River plot','Garden plot'].map(x=>`<button type="button" class="chip" aria-pressed="${draft.plot===x}" data-v="${x}">${x}</button>`).join('')}</div>
   <label class="l" for="note">Crop or note (optional)</label>
   <input class="field" id="note" placeholder="e.g. Corn" value="${esc(draft.note)}" maxlength="60">
+  <label class="l mt" for="adate">Date</label><input class="field" id="adate" type="date">
   <div class="mt"><button class="btn lg block" type="submit">Save activity</button></div></form>`,after(){
     document.querySelectorAll('.chips').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;draft[g.dataset.grp]=b.dataset.v;g.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
+    $('#adate').value=new Date().toLocaleDateString('en-CA');
     $('#note').addEventListener('input',e=>draft.note=e.target.value);
     $('#af').addEventListener('submit',e=>{e.preventDefault();
       const n=draft.note.trim(),t=draft.type;
       const title=t==='Planting'?'Planted '+(n||'crop').toLowerCase():t==='Irrigation'?'Irrigated '+(n||'field').toLowerCase():t==='Harvest'?'Harvested '+(n||'crop').toLowerCase():'Applied fertilizer'+(n?' · '+n:'');
       const label=title.charAt(0).toUpperCase()+title.slice(1);
-      api('r=activities','POST',{title:label,plot:draft.plot,type:typeOf(label)}).then(async()=>{await loadRecords();route();toast('Saved to database')}).catch(()=>toast('Not saved. Check your connection and try again.'));
+      api('r=activities','POST',{title:label,plot:draft.plot,type:typeOf(label),date:$('#adate').value}).then(async()=>{await loadRecords();route();toast('Saved to database')}).catch(()=>toast('Not saved. Check your connection and try again.'));
       draft={type:'Planting',plot:draft.plot,note:''};go('/records')})}});
 
 V['/alerts']=()=>({title:'Alerts',sub:'Weather warnings, reminders and tips',html:`<div class="grid g2" style="margin-bottom:20px">${cc('Alerts by type','Last 30 days · Sample data',CH.alertsType())}${cc('Alerts this week','Number of alerts per day',CH.alertsWeek())}</div>`+ALERTS.map(a=>`
@@ -983,13 +1065,9 @@ function localAnswer(q){
   const crop=Object.values(CROPS).find(c=>t.includes(c.name.toLowerCase()));
   if(has(' hello',' hi ',' hey','good morning','good day'))return 'Hello! 👋 How can I help your farm today? You can ask about planting, irrigation, weather, alerts or your records.';
   if(has('thank'))return 'You’re welcome! Ask me anytime. 🌾';
-  if(has('plant','sow','seed')&&!has('plant care')){
-    let a='**Planting advice**\n- Wait until **Sunday**. Heavy rain on Saturday (80% chance) may wash away new seeds.\n- Sunday to Tuesday looks dry – a good window for corn.';
-    if(crop)a+=`\n- ${crop.name}: ideal planting is *${crop.plant.toLowerCase()}*, harvest in about ${crop.days} days.`;
-    return a+'\n\nWhen you plant, log it under **Farm records** so you can track it.';}
-  if(has('irrigat','water','dry'))return '**Irrigation advice**\n- Skip watering **Friday and Saturday** – rain will cover it.\n- Rain is expected in about 18 hours, so you can save water today.\n- Check drainage so fields don’t stay flooded after the rain.';
-  if(has('fertiliz','fertilis'))return '**Fertilizer advice**\n- Avoid applying fertilizer before heavy rain – it washes away and is wasted.\n- Your corn fertilizing is planned for Friday (River plot). Consider moving it to **Sunday or Monday**.\n- For exact amounts, ask your local agriculture officer.';
-  if(has('protect','typhoon','storm','wind','flood','drain','heavy rain'))return '**Before heavy rain and strong winds (Saturday)**\n- Clear drainage canals and check field edges.\n- Secure or support young plants and banana stalks.\n- Delay planting and fertilizing.\n- Harvest ripe produce early if you can.\n- Keep tools and inputs in a dry place.';
+  if(has('plant','sow','seed','irrigat','water','dry','fertiliz','fertilis','protect','typhoon','storm','wind','flood','drain','heavy rain')){
+    const wet=FORECAST.filter(f=>f[2]>=70).map(f=>f[0]),ok=FORECAST.filter(f=>f[2]<50).map(f=>f[0]);
+    return `**Field work advice${WX.live?'':' (sample data)'}**\n- ${wet.length?'Heavy rain likely on '+wet.join(', ')+'. Delay planting and fertilizing, and clear drainage.':'No heavy rain in the forecast. Check soil moisture before watering.'}\n- ${ok.length?'Drier days: '+ok.join(', ')+'.':'No clearly dry day ahead.'}`+(crop?`\n- ${crop.name}: ideal planting is ${crop.plant.toLowerCase()}.`:'');}
   if(has('forecast','weather','temperature','rain','hot','humid'))return `**Weather${WX.live?'':' (sample data)'}**\nNow: ${WX.temp}°C, ${WX.desc}, humidity ${WX.hum}%.\n${FORECAST.map(f=>`- ${f[0]}: ${f[1]}°C, ${f[2]}% chance of rain`).join('\n')}\n\nRain is heaviest on **Saturday**. Plan field work around it.`;
   if(has('alert','warning','notif'))return '**Active alerts**\n'+ALERTS.map(a=>`- **${a.title}** (${a.type.toLowerCase()}, ${a.when}) – ${a.short}`).join('\n');
   if(has('record','activit','logged','summar','history','done'))return `**Your recent activities** (${records.length} records)\n`+records.slice(0,6).map(r=>`- ${r.title} · ${r.plot} · ${r.date}`).join('\n')+'\n\nUse **Add activity** in Farm records to log more.';
@@ -1122,6 +1200,7 @@ async function loadWeather(){
     const w=await weatherApi().catch(openMeteo);
     FORECAST.splice(0,FORECAST.length,...w.days.map(([t,max,rain])=>[new Date(t+'T00:00').toLocaleDateString('en-US',{weekday:'short'}),Math.round(max),Number(rain)]));
     WX={temp:Math.round(w.temp),desc:clean(w.desc),hum:w.hum,wind:Math.round(w.wind),live:true,source:w.source,at:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})};
+    forecastAlerts();
     if(location.hash==='#/weather')route();
   }catch(e){toast('Could not load live weather')}
 }
@@ -1240,5 +1319,6 @@ route();
 api('r=session').then(async s=>{csrf=s.csrf;loadWeather();draft.plot=s.last_plot;await loadRecords();route()}).catch(()=>{toast('Offline: showing saved records');if(!WX.live)loadWeather()});
 })();
 </script>
+<script src="fx.js"></script>
 </body>
 </html>
