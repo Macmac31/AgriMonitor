@@ -1,4 +1,4 @@
-const CACHE = 'agrimonitor-v23';
+const CACHE = 'agrimonitor-v31';
 const SHELL = ['./', './index.html', './theme.css', './fx.js', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -12,7 +12,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin || req.url.includes('/api/')) return;
   // Pages: network first, fall back to cache so the app opens offline
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(r => { caches.open(CACHE).then(c => c.put('./index.html', './theme.css', './fx.js', r.clone())); return r; })
+    e.respondWith(fetch(req).then(r => { caches.open(CACHE).then(c => c.put('./index.html', r.clone())); return r; })
       .catch(() => caches.match('./index.html')));
     return;
   }

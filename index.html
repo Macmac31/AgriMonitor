@@ -299,8 +299,6 @@ body.on-chat .content{padding-bottom:20px}
 .comp .send{background:linear-gradient(135deg,#22b57c,#0a6b47);color:#fff}
 .comp .send:hover{transform:scale(1.07) rotate(-8deg)}
 .comp .send.stop{background:#b3261e}
-.comp .mic{background:var(--green-2)}
-.comp .mic.rec{background:#fbe5e3;animation:micp 1s infinite}
 @keyframes micp{50%{box-shadow:0 0 0 8px rgba(179,38,30,.15)}}
 .comp button:disabled{opacity:.5;cursor:not-allowed}
 .dlg{border:0;border-radius:18px;padding:24px;width:min(92vw,460px);box-shadow:0 30px 80px rgba(0,0,0,.35);color:var(--text)}
@@ -421,6 +419,7 @@ textarea.field,select.field{width:100%}
       <button class="burger" id="burger" aria-label="Open menu">☰</button>
       <div class="t"><h1 id="title"></h1><p id="subtitle"></p></div>
       <div class="badge" id="badge">My farm · Farm dashboard</div>
+      <a class="tt bell" id="bell" href="#/alerts" aria-label="Alerts" title="Alerts"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></a>
     </header>
     <main class="content"><div class="view" id="view"></div></main>
   </div>
@@ -456,7 +455,7 @@ const SEED=[
   {title:'Irrigated rice field',plot:'River plot',date:'Dec 1'},
   {title:'Applied fertilizer',plot:'North plot',date:'Dec 2'}
 ];
-const NAV=[['/','Farm overview'],['/weather','Weather'],['/crops','Crop guide'],['/records','Farm records'],['/alerts','Alerts'],['/reports','Reports & analytics'],['/map','Farm map'],['/assistant','AI assistant <span class="tag">AI</span>']];
+const NAV=[['/','Farm overview'],['/weather','Weather'],['/crops','Crop guide'],['/records','Farm records'],['/reports','Reports & analytics'],['/map','Farm map'],['/assistant','AI assistant <span class="tag">AI</span>']];
 
 /* ---------- storage (safe) ---------- */
 const store={
@@ -787,8 +786,8 @@ V['/']=()=>({title:'Farm overview',sub:'Clear updates to help you plan your farm
   <div class="grid g2 mt">
     <div class="card"><h2>Weather outlook</h2><p class="sub">Local forecast · Sample data</p>
       <div class="row mt" style="justify-content:flex-start;align-items:flex-start;gap:18px">
-        <div class="sun" style="width:60px;height:60px;border-radius:12px;background:var(--green-2);color:var(--green);font-size:25px;flex:none"><span class="cloud">☁</span></div>
-        <div><b style="font-size:17px">Rain expected this weekend <span class="drops" aria-hidden="true"><i></i><i></i><i></i></span></b><p style="font-size:13px;color:var(--muted);margin-top:8px">Check field drainage and avoid fertilizer application before heavy rain.</p></div></div>
+        <button type="button" class="wx" aria-label="Show rain chance by day"><svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><path class="wx-c" fill="currentColor" d="M14 30a8 8 0 0 1-1-15.9A11 11 0 0 1 34 13a8.5 8.5 0 0 1 1 17z"/><g class="wx-d" stroke="#4aa3df" stroke-width="3" stroke-linecap="round"><path d="M16 34l-2 5"/><path d="M25 34l-2 5"/><path d="M34 34l-2 5"/></g></svg></button>
+        <div><b style="font-size:17px">Rain expected this weekend </b><p style="font-size:13px;color:var(--muted);margin-top:8px">Check field drainage and avoid fertilizer application before heavy rain.</p><p class="wx-info" aria-live="polite">Tap the cloud to see rain by day.</p></div></div>
       <div class="mt">${btn('/weather','View weather details')}</div></div>
     <div class="card"><h2>Crop status</h2><p class="sub">Registered crops and current condition</p>
       <div class="list mt-s" style="font-size:13px">
@@ -844,7 +843,7 @@ V['/crop']=k=>{const c=CROPS[k];if(!c)return V['/crops']();return{title:`${c.nam
   ${!CROPX[k].stages?'':`<div class="grid g2 mt">${cc('Growth stages','Typical days in each stage',stagesHTML(k))}${cc('Water needs by stage','Relative need (%)',chart(lineChart({labels:CROPX[k].stages.map(s=>s[0]),series:[{name:'Water need (%)',color:'#3b82c4',data:CROPX[k].water,area:true}],fmt:v=>v+'%',unit:'%',legend:false,lp:60,h:190,label:'Water need by stage'})))}</div>`}
   <div class="mt">${cc('Best months to plant '+c.name.toLowerCase(),'',CH.calendar([k]))}</div>
   <div class="mt"><button class="btn lg block" data-plant="${k}">Log planting for this crop</button></div>
-  ${c.custom?`<div class="mt"><button class="btn soft" data-delcrop="${k}">Delete this crop</button></div>`:''}
+  ${c.custom?`<div class="mt"><button class="btn lg block soft" data-go="/addcrop/${k}">✎ Edit crop</button></div><div class="mt"><button class="btn soft" data-delcrop="${k}">Delete this crop</button></div>`:''}
   <div class="mt"><button class="btn soft" data-go="/crops">← Back to crop guide</button></div>`,after(){if(c.custom&&!c.weather)suggestFor(k)}}};
 /* AI writes the suggestions for a saved crop */
 const busyCrops=new Set();
@@ -878,26 +877,37 @@ function forecastAlerts(){
   ALERTS.splice(0,ALERTS.length,...list,...keep);
 }
 
-V['/addcrop']=()=>({title:'Add crop',sub:'Add a crop and its details',html:`
+V['/addcrop']=k=>{const old=myCrops.find(c=>c.id===k);return{title:old?'Edit crop':'Add crop',sub:old?'Change the details of '+old.name:'Add a crop and its details',html:`
   <form id="cf" class="card">
-  <p class="sub" id="sgst" aria-live="polite">Type a crop name and AI will suggest the details. Check them before saving.</p>
+  <p class="sub" id="sgst" aria-live="polite">${old?'Change any details, then save.':'Type a crop name and AI will suggest the details. Check them before saving.'}</p>
   ${[['name','Crop name','e.g. Eggplant','required maxlength="30"'],['plant','Ideal planting','e.g. Dry season','maxlength="60"'],['min','Days to harvest (from)','e.g. 70','type="number" min="1" max="1000"'],['max','Days to harvest (to)','e.g. 90','type="number" min="1" max="1000"'],['soil','Soil','e.g. Sandy loam','maxlength="60"']].map(([f,l,p,at])=>`<label class="l mt" for="f-${f}">${l}</label><input class="field" id="f-${f}" name="${f}" placeholder="${p}" ${at}>`).join('')}
   <label class="l mt" for="f-level">Water need</label><select class="field" id="f-level" name="level"><option>Low</option><option selected>Medium</option><option>High</option></select>
   <label class="l mt">Best planting months</label><div style="display:flex;flex-wrap:wrap;gap:4px 14px">${MONTHS.map((m,i)=>`<label style="min-height:32px"><input type="checkbox" name="month" value="${i}"> ${m}</label>`).join('')}</div>
-  <p class="sub mt">After you save, AI writes the care, weather, watering, fertilizer and pest suggestions.</p>
-  <div class="mt"><button class="btn lg block" type="submit">Save crop</button></div></form>
-  <div class="mt"><button class="btn soft" data-go="/crops">← Back to crop guide</button></div>`,after(){
+  <p class="sub mt">${old?'If you rename the crop, AI rewrites its suggestions.':'After you save, AI writes the care, weather, watering, fertilizer and pest suggestions.'}</p>
+  <div class="mt"><button class="btn lg block" type="submit">${old?'Save changes':'Save crop'}</button></div></form>
+  <div class="mt"><button class="btn soft" data-go="${old?'/crop/'+k:'/crops'}">← ${old?'Cancel':'Back to crop guide'}</button></div>`,after(){
     const form=$('#cf');
-    autoSuggest(form);
+    if(old){ // fill the form with the saved details
+      ['name','plant','soil','level'].forEach(f=>form.elements[f].value=old[f]||'');
+      ['min','max'].forEach(f=>form.elements[f].value=old[f]||'');
+      form.querySelectorAll('[name=month]').forEach(c=>c.checked=old.months.includes(+c.value));
+    }else autoSuggest(form);
     form.addEventListener('submit',e=>{e.preventDefault();
-      const d=new FormData(form),x={id:'c'+Date.now(),months:d.getAll('month').map(Number)};
+      const d=new FormData(form),x={id:old?old.id:'c'+Date.now(),months:d.getAll('month').map(Number)};
       ['name','plant','soil','level','tips','watering','fertilizer','pests'].forEach(f=>x[f]=clean(d.get(f)));
       const a=Number(d.get('min'))||0,b=Number(d.get('max'))||0;
       x.min=Math.min(a||b,b||a);x.max=Math.max(a,b);
       if(!x.name){toast('Enter a crop name');return}
-      if(Object.values(CROPS).some(c=>c.name.toLowerCase()===x.name.toLowerCase())){toast('That crop is already in the guide');return}
-      myCrops.push(x);store.set('crops',myCrops);regCrop(x);toast('Crop added');go('/crop/'+x.id)});
-  }});
+      if(Object.entries(CROPS).some(([id,c])=>id!==x.id&&c.name.toLowerCase()===x.name.toLowerCase())){toast('That crop is already in the guide');return}
+      let saved=x;
+      if(old){
+        const renamed=old.name.toLowerCase()!==x.name.toLowerCase();
+        ['tips','watering','fertilizer','pests'].forEach(f=>delete x[f]); // the form has no inputs for these
+        saved=Object.assign(old,x);
+        if(renamed){['tips','weather','watering','fertilizer','pests','stages'].forEach(f=>delete saved[f])}
+      }else myCrops.push(x);
+      store.set('crops',myCrops);regCrop(saved);toast(old?'Changes saved':'Crop added');go('/crop/'+saved.id)});
+  }}};
 
 /* AI suggestions for the Add crop form. Fields you edit yourself are never overwritten. */
 function autoSuggest(form){
@@ -1026,8 +1036,7 @@ V['/admin']=()=>({title:'Administration',sub:'Manage farm data and settings',htm
 
 
 /* ---------- AI assistant ---------- */
-let ai={key:store.get('ai',{}).key||''};
-if(ai.key.startsWith('sk-ant-'))ai.key=''; // old Anthropic key, not usable with Gemini
+store.set('ai',{}); // drop any key saved by the old settings dialog
 let chat={msgs:store.get('chat',[]),busy:false,ctrl:null,stop:false};
 const SUGS=['Should I plant corn this weekend?','When should I irrigate this week?','How do I protect crops from heavy rain?','Summarize my recent farm activities','Tell me about rice'];
 const WELCOME='Hello! I’m your farm assistant 🌱\n\nAsk me about **planting**, **watering**, **weather**, **alerts** or your **farm records**.';
@@ -1074,12 +1083,11 @@ function localAnswer(q){
   if(crop)return `**${crop.name}**\n- Water needs: ${crop.water}\n- Ideal planting: ${crop.plant}\n- Days to harvest: ${crop.days}\n- Soil: ${crop.soil}\n- Care tips: ${crop.tips}`;
   if(has('harvest'))return 'Harvest timing depends on the crop: tomato 70–90 days, corn 85–100, rice 110–150, banana 270–365. Tell me the crop and I’ll give details.';
   if(has('crop','guide'))return 'I have guides for **Rice, Corn, Banana and Tomato**. Ask about any of them, for example “Tell me about corn”.';
-  return 'I can help with **planting**, **irrigation**, **fertilizer**, **weather**, **alerts**, **crop guides** and **your records**. Try one of the suggestions below.\n\n_Tip: add an API key in ⚙ settings to unlock full AI answers._';
+  return 'I can help with **planting**, **irrigation**, **fertilizer**, **weather**, **alerts**, **crop guides** and **your records**. Try one of the suggestions below.';
 }
 
 async function askGemini(system,messages,signal){
   const headers={'content-type':'application/json','X-CSRF-Token':csrf};
-  if(ai.key)headers['X-Gemini-Key']=ai.key;
   const res=await fetch('api/index.php?r=ai',{method:'POST',headers,signal,body:JSON.stringify({system,messages})});
   const j=await res.json().catch(()=>({}));
   if(!res.ok||!j.reply)throw new Error((j.error&&(j.error.message||j.error))||('HTTP '+res.status));
@@ -1132,23 +1140,17 @@ async function sendChat(text){
 }
 function chatStatus(){
   const live=aiLive()&&navigator.onLine,s=$('#cstat');if(!s)return;
-  s.innerHTML=`<i class="dot${live?'':' off'}"></i>${live?'AI · online':aiLive()?'Offline · helper mode':'Built-in helper · add a key for full AI'}`;
+  s.innerHTML=`<i class="dot${live?'':' off'}"></i>${live?'AI · online':aiLive()?'Offline · helper mode':'Built-in helper'}`;
 }
 V['/assistant']=()=>({title:'AI assistant',sub:'Ask anything about your crops, weather and farm work',html:`
   <div class="chatbox">
     <div class="chead"><div class="cav">🌱</div><div><b>AgriMonitor Assistant</b><small id="cstat"></small></div>
-      <div class="cact"><button id="cset" title="Settings" aria-label="Settings">⚙</button><button id="cclr" title="Clear chat" aria-label="Clear chat">🗑</button></div></div>
+      <div class="cact"><button id="cclr" title="Clear chat" aria-label="Clear chat">🗑</button></div></div>
     <div class="msgs" id="msgs" aria-live="polite"></div>
     <div class="sugs" id="sugs">${SUGS.map(s=>`<button type="button">${s}</button>`).join('')}</div>
     <div class="comp"><textarea id="cin" rows="1" placeholder="Ask about crops, weather, irrigation…" aria-label="Message"></textarea>
-      <button class="mic" id="mic" type="button" title="Speak" aria-label="Speak" hidden>🎤</button>
       <button class="send" id="csend" type="button" aria-label="Send">➤</button></div>
-  </div>
-  <dialog class="dlg" id="aiset"><h3>AI assistant settings</h3>
-    <p class="sub">Add your Gemini key, or leave it empty to use the server’s key.</p>
-    <label class="l" for="k">Gemini API key</label><input class="field" id="k" type="password" placeholder="Paste your Gemini key" autocomplete="off">
-    <div class="note mt-s" style="font-size:12px">The key is saved in this browser and sent to your PHP server, which calls Gemini.</div>
-    <div class="acts"><button class="btn lg" id="ksave" type="button">Save</button><button class="btn lg soft" id="kcancel" type="button">Cancel</button><button class="btn lg soft" id="kclear" type="button" style="margin-left:auto">Remove key</button></div></dialog>`,
+  </div>`,
   after(){
     const m=$('#msgs');
     m.innerHTML='';addMsg('bot',WELCOME);
@@ -1160,20 +1162,6 @@ V['/assistant']=()=>({title:'AI assistant',sub:'Ask anything about your crops, w
     $('#csend').onclick=()=>{if(chat.busy){chat.stop=true;chat.ctrl&&chat.ctrl.abort()}else sendChat(inp.value)};
     $('#sugs').onclick=e=>{const b=e.target.closest('button');if(b)sendChat(b.textContent)};
     $('#cclr').onclick=()=>{if(confirm('Clear this conversation?')){chat.msgs=[];persist();m.innerHTML='';addMsg('bot',WELCOME);toast('Chat cleared')}};
-    const dlg=$('#aiset');
-    $('#cset').onclick=()=>{$('#k').value=ai.key;dlg.showModal()};
-    $('#kcancel').onclick=()=>dlg.close();
-    $('#ksave').onclick=()=>{ai={key:$('#k').value.trim()};store.set('ai',ai);dlg.close();chatStatus();toast(ai.key?'Gemini key saved':'Using the server key')};
-    $('#kclear').onclick=()=>{ai={key:''};store.set('ai',ai);$('#k').value='';chatStatus();toast('Key removed')};
-    const SR=window.SpeechRecognition||window.webkitSpeechRecognition,mic=$('#mic');
-    if(SR){mic.hidden=false;let rec=null;
-      mic.onclick=()=>{
-        if(rec){rec.stop();return}
-        rec=new SR();rec.lang=navigator.language||'en-US';rec.interimResults=true;
-        rec.onresult=e=>{inp.value=[...e.results].map(r=>r[0].transcript).join('');inp.dispatchEvent(new Event('input'))};
-        rec.onend=()=>{mic.classList.remove('rec');rec=null;if(inp.value.trim())inp.focus()};
-        rec.onerror=()=>{mic.classList.remove('rec');rec=null};
-        mic.classList.add('rec');rec.start()};}
     if(!matchMedia('(pointer:coarse)').matches)inp.focus({preventScroll:true});
   }});
 addEventListener('online',chatStatus);addEventListener('offline',chatStatus);
@@ -1264,11 +1252,20 @@ function route(){
   v.innerHTML=out.html;
   const activeBase={'/crop':'/crops','/alert':'/alerts','/add':'/records','/addcrop':'/crops','/export':'/reports'}[base]||base;
   $('#nav').innerHTML=NAV.map(n=>`<a href="#${n[0]}" class="${n[0]===activeBase?'on':''}" ${n[0]===activeBase?'aria-current="page"':''}>${n[1]}</a>`).join('');
+  $('#bell').classList.toggle('on',activeBase==='/alerts');
   if(out.after)out.after();
   mountCharts();
   animateView();
   window.scrollTo({top:0});
 }
+// weather icon: each tap pours and shows the next forecast day
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.wx');if(!b)return;
+  const n=Number(b.dataset.n||0),f=FORECAST[n%FORECAST.length];
+  b.dataset.n=n+1;
+  b.closest('.card').querySelector('.wx-info').textContent=`${f[0]}: ${f[1]}°C, ${f[2]}% chance of rain`;
+  b.classList.remove('pour');void b.offsetWidth;b.classList.add('pour');
+});
 addEventListener('hashchange',route);
 
 /* ---------- global actions ---------- */

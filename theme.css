@@ -14,6 +14,7 @@ html,body{height:auto;min-height:100%}body{font-size:15px;overflow-x:hidden}
 .top.scrolled{min-height:64px;box-shadow:0 14px 34px #1b2d262e}
 .badge{border-radius:999px}
 .tt{width:42px;height:42px;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;font-size:18px}
+.bell{display:grid;place-items:center;text-decoration:none}.bell.on{background:var(--green-2)}
 .card,.crop,.reco,.al,.rec,.rep,.plot,.chatbox{background:var(--card);border:1px solid var(--line);border-radius:18px}
 .al{border-left:4px solid var(--green)}.al.WARNING{border-left-color:var(--amber)}.al.REMINDER{border-left-color:var(--blue)}
 .field,.chip,.comp textarea{border-radius:14px;background:var(--card);color:var(--text)}
@@ -28,7 +29,7 @@ html,body{height:auto;min-height:100%}body{font-size:15px;overflow-x:hidden}
 /* splash */
 .splash{background:radial-gradient(circle at 50% 42%,#1f6b55,#103c30 38%,#071a15 78%,#030c0a);cursor:pointer}
 .splash::before{content:"";position:absolute;width:min(90vw,560px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#4ade8055,#22c55e22 45%,transparent 70%);animation:sgGlow 2.8s ease-in-out infinite alternate}
-.splash>*{position:relative}.splash .mark{width:clamp(130px,30vw,200px);height:clamp(130px,30vw,200px);animation:sgPop .75s cubic-bezier(.34,1.56,.64,1) both,sgPulse 2.6s 1s ease-in-out infinite}
+.splash{text-align:center}.splash small,.splash em{padding-left:.2em}.splash>*{position:relative}.splash .mark{width:clamp(130px,30vw,200px);height:clamp(130px,30vw,200px);animation:sgPop .75s cubic-bezier(.34,1.56,.64,1) both,sgPulse 2.6s 1s ease-in-out infinite}
 .splash b{margin-top:22px}.splash .lb{display:none}
 .splash small::before{content:"";display:block;width:0;height:1px;margin:16px auto;background:linear-gradient(90deg,transparent,#f0be46b3,transparent);animation:sgLine 1s .6s ease forwards}
 .splash em{margin-top:30px;font-style:normal;font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.6;animation:sgBob 2s 1s ease-in-out infinite}
@@ -43,6 +44,7 @@ html,body{height:auto;min-height:100%}body{font-size:15px;overflow-x:hidden}
 [data-theme=dark] :is(.chead,.msgs,.sugs,.comp,.msg.bot .bub,.dlg,.al.WARNING){background:var(--card);color:var(--text)}
 [data-theme=dark] :is(.good,.stat b,.now .big,.nav a.on,.sugs button,.reco em,.go,.btn.soft){color:#9ad6c1}
 [data-theme=dark] .toast{color:#0e1113}
+[data-theme=dark] .cact button{color:var(--text)}[data-theme=dark] .cact button:hover{background:#2e4a3e}
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 /* phones: floating bottom nav */
 .bnav{display:none}
@@ -62,3 +64,13 @@ body.on-chat .content{padding-bottom:calc(86px + var(--sab))}
 }
 @media(hover:none){.card:hover,.crop:hover,.reco:hover,.al:hover,.rec:hover,.rep:hover,.plot:hover,.btn:hover{transform:none;box-shadow:none}.stat::after{display:none}}
 [data-theme=dark] .bnav .on{color:#9ad6c1}
+/* weather outlook icon */
+.wx{width:64px;height:64px;flex:none;display:grid;place-items:center;border:0;border-radius:16px;background:var(--green-2);color:#8fb8a8;cursor:pointer;transition:transform .2s}
+.wx:hover{transform:translateY(-2px) scale(1.05)}.wx:active{transform:scale(.95)}
+.wx-d path{animation:wxDrop 1.4s linear infinite}.wx-d path:nth-child(2){animation-delay:.45s}.wx-d path:nth-child(3){animation-delay:.9s}
+.wx.pour .wx-d path{animation-duration:.45s;animation-iteration-count:5}
+.wx.pour .wx-c{animation:wxBump .5s ease}.wx-c{transform-origin:center}
+.wx-info{font-size:13px;font-weight:700;margin-top:8px}
+@keyframes wxDrop{0%{transform:translateY(-3px);opacity:0}30%{opacity:1}100%{transform:translateY(5px);opacity:0}}
+@keyframes wxBump{40%{transform:scale(1.14)}}
+@media (prefers-reduced-motion:reduce){.wx-d path,.wx .wx-c{animation:none!important}}
