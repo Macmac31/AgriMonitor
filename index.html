@@ -398,6 +398,7 @@ body.on-chat .content{padding-bottom:20px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{.side,.top .burger,.btn,.scrim{display:none!important}.app{display:block}}
+textarea.field,select.field{width:100%}
 </style>
 </head>
 <body>
@@ -739,6 +740,37 @@ const CH={
 const stagesHTML=k=>{const st=CROPX[k].stages,tot=st.reduce((a,s)=>a+s[1],0),cols=['#b9dfc8','#7fc79f','#2fa876','#0a6b47'];
   return `<div class="stg">${st.map((s,i)=>`<div class="sg" style="flex:${s[1]};--c:${cols[i]};--i:${i}" data-tip="${tipHTML(s[0],[[cols[i],'Duration',s[1]+' days']])}"><b>${s[0]}</b><small>${s[1]} d</small></div>`).join('')}</div><div class="stgt"><span>Day 0</span><span>≈ ${tot} days to harvest</span></div>`};
 
+/* ---------- user-added crops (saved in this browser) ---------- */
+const WATER={Low:35,Medium:65,High:100};
+const clean=v=>String(v||'').replace(/[<>&"]/g,'').trim();
+const EXTRA=[['watering','Watering suggestion'],['fertilizer','Fertilizer suggestion'],['pests','Pest and disease suggestion']];
+let myCrops=store.get('crops',[]);
+function regCrop(x){
+  CROPS[x.id]={custom:true,name:x.name,water:x.level+' water',level:x.level,plant:x.plant||'Not set',min:x.min,max:x.max,
+    days:x.max?(x.min===x.max?String(x.max):x.min+'–'+x.max):'Not set',soil:x.soil||'Not set',tips:x.tips||'No tips added yet.',
+    watering:x.watering,fertilizer:x.fertilizer,pests:x.pests};
+  CROPX[x.id]={months:Array.from({length:12},(_,i)=>x.months.includes(i)?2:0)};
+  if(x.stages){CROPX[x.id].stages=x.stages.map(g=>[g.name,g.days]);CROPX[x.id].water=x.stages.map(g=>g.water)}
+}
+myCrops.forEach(regCrop);
+
+/* ---------- plots: one list for the mock map, registered plots and charts ---------- */
+const BASE={'North Plot':['Corn',1.2,58],'River Plot':['Rice',2.0,74],'Garden Plot':['Tomato',0.4,49]};
+const samplePlots=()=>[{x:110,y:100,name:'North Plot'},{x:310,y:100,name:'River Plot'},{x:110,y:260,name:'Garden Plot'}];
+const fillPlot=p=>Object.assign({crop:(BASE[p.name]||[''])[0],ha:(BASE[p.name]||[0,0])[1]},p);
+let marks=store.get('mockplots',samplePlots()).map(fillPlot);
+function syncPlots(){PLOTS.splice(0,PLOTS.length,...marks.map((p,i)=>({n:i+1,name:p.name,sub:(p.crop||'No plant set')+' · '+(p.ha?p.ha+' ha':'area not set')})))}
+function savePlots(){store.set('mockplots',marks);syncPlots();const y=scrollY,b=$('#mock'),l=b?b.scrollLeft:0,t=b?b.scrollTop:0;route();const n=$('#mock');if(n)n.scrollTo(l,t);window.scrollTo(0,y)}
+function addPlot(x,y){
+  const name=clean(prompt('Plot name','Plot '+(marks.length+1))).slice(0,16);
+  if(!name)return;
+  if(marks.some(p=>p.name.toLowerCase()===name.toLowerCase())){toast('That plot name is already used');return}
+  const crop=clean(prompt('What is planted here? (optional)','')).slice(0,30),ha=Math.max(0,parseFloat(prompt('Area in hectares (optional)',''))||0);
+  marks.push({x:x||110+(marks.length%3)*200,y:y||100+(Math.floor(marks.length/3)%4)*140,name,crop,ha});savePlots();
+}
+function removePlot(i){if(confirm('Delete "'+marks[i].name+'"?')){marks.splice(i,1);savePlots()}}
+syncPlots();
+
 /* ---------- views ---------- */
 const V={};
 V['/']=()=>({title:'Farm overview',sub:'Clear updates to help you plan your farm work.',html:`
@@ -776,24 +808,25 @@ V['/']=()=>({title:'Farm overview',sub:'Clear updates to help you plan your farm
   <div class="grid g-7-5 mt">${cc('Monthly activity trend','Tasks recorded per month',CH.monthly())}${cc('Crop health','Condition score by crop',CH.health())}</div>
   <div class="banner mt"><div><b>Weather alert</b><p>Heavy rain may affect field work. Check the forecast and review your planned activities.</p></div>${btn('/alerts','View alerts','lg')}</div>`});
 
-V['/weather']=()=>({title:'Weather',sub:'Local forecast and farm recommendations · Sample data',html:`
-  <div class="card"><div class="now"><div><p class="sub" style="margin:0">Today</p><div class="big">29°C</div><p class="sub" style="font-size:13px;margin:0">Partly cloudy · Humidity 78%</p></div><div class="sun" aria-hidden="true">☀</div></div>
+V['/weather']=()=>({title:'Weather',sub:'Local forecast and farm recommendations',html:`
+  <div class="card"><div class="now"><div><p class="sub" style="margin:0">Today</p><div class="big">${WX.live?WX.temp:'--'}°C</div><p class="sub" style="font-size:13px;margin:0">${WX.desc} · Humidity ${WX.hum}%</p></div><div class="sun" aria-hidden="true">☀</div></div>
     <div class="fc">${FORECAST.map(f=>`<div><small>${f[0]}</small><b>${f[1]}°</b><small>${f[2]}%</small></div>`).join('')}</div>
-    <p class="sub mt-s" style="font-size:11px">Source: demo · Can fetch from the OpenWeatherMap API</p></div>
+    <p class="sub mt-s" style="font-size:11px">${WX.live?'Live from '+WX.source+' · '+WX.at+' · hourly chart, weekly rainfall, soil moisture and recommendations are still sample data':'Sample data · live weather not loaded'}</p></div>
   <div class="mt">${cc('Today by the hour','Temperature (°C) and chance of rain (%)',CH.hourly())}</div>
-  <div class="grid g2 mt">${cc('4-day outlook','Rain chance and temperature',CH.outlook())}${cc('Rainfall this week','Daily rainfall in mm',CH.rainBars())}</div>
-  <div class="grid g4 mt">${[['Humidity',78,100,'%','#3b82c4'],['Rain chance today',70,100,'%','#2b6cb0'],['Soil moisture',62,100,'%','#0a6b47'],['Wind',14,60,'km/h','#e0a526']].map(g=>`<div class="card gw"><h2>${g[0]}</h2>${CH.gauge(g[1],g[2],g[3],g[4],g[0])}</div>`).join('')}</div>
+  <div class="grid g2 mt">${cc(FORECAST.length+'-day outlook','Rain chance and temperature',CH.outlook())}${cc('Rainfall this week','Daily rainfall in mm',CH.rainBars())}</div>
+  <div class="grid g4 mt">${[['Humidity',WX.hum,100,'%','#3b82c4'],['Rain chance today',FORECAST[0][2],100,'%','#2b6cb0'],['Soil moisture',62,100,'%','#0a6b47'],['Wind',WX.wind,60,'km/h','#e0a526']].map(g=>`<div class="card gw"><h2>${g[0]}</h2>${CH.gauge(g[1],g[2],g[3],g[4],g[0])}</div>`).join('')}</div>
   <h3 class="sec">Recommendations</h3>
   <button class="reco" data-go="/crops"><div class="ic">🌱</div><div><b>Planting</b><p>Wait until Sunday. Heavy rain on Saturday may wash away new seeds.</p><em>See crop information</em></div></button>
   <button class="reco" data-go="/records"><div class="ic">💧</div><div><b>Irrigation</b><p>Skip watering Friday and Saturday. Rain will cover it.</p><em>Log this in records</em></div></button>
   <button class="reco" data-go="/alerts"><div class="ic">🚜</div><div><b>Weeding & maintenance</b><p>Strong winds possible Saturday. Secure young plants and drainage canals.</p><em>View alerts</em></div></button>`});
 
 V['/crops']=()=>({title:'Crop guide',sub:'Planting seasons, water needs and harvest times',html:`
-  <label class="l" for="cq">Search crops</label>
+  <button class="btn lg block" data-go="/addcrop">+ Add crop</button>
+  <label class="l mt" for="cq">Search crops</label>
   <input class="field" id="cq" type="search" placeholder="Rice, corn, banana..." autocomplete="off">
   <div class="mt" id="croplist"></div>
   <h3 class="sec">Compare crops</h3>
-  <div class="grid g2">${cc('Days to harvest','Typical range per crop',hbar([{label:'Rice',from:110,to:150,txt:'110–150 d'},{label:'Corn',from:85,to:100,txt:'85–100 d'},{label:'Banana',from:270,to:365,txt:'270–365 d'},{label:'Tomato',from:70,to:90,txt:'70–90 d'}],{max:365,name:'Days'}))}${cc('Water needs','Relative water requirement',hbar([{label:'Rice',value:100,txt:'High',color:'#2b6cb0'},{label:'Corn',value:65,txt:'Medium',color:'#3b82c4'},{label:'Banana',value:65,txt:'Medium',color:'#3b82c4'},{label:'Tomato',value:65,txt:'Medium',color:'#3b82c4'}],{max:100,name:'Water need'}))}</div>
+  <div class="grid g2">${cc('Days to harvest','Typical range per crop',(()=>{const L=Object.values(CROPS).map(c=>({c,n:(c.days.match(/\d+/g)||[]).map(Number)})).filter(x=>x.n.length);return hbar(L.map(({c,n})=>({label:c.name,from:n[0],to:n[n.length-1],txt:c.days+' d'})),{max:Math.max(...L.map(x=>x.n[x.n.length-1])),name:'Days'})})())}${cc('Water needs','Relative water requirement',hbar(Object.values(CROPS).map(c=>{const l=c.water.split(' ')[0];return{label:c.name,value:WATER[l],txt:l,color:l==='High'?'#2b6cb0':'#3b82c4'}}),{max:100,name:'Water need'}))}</div>
   <div class="mt">${cc('Planting calendar','Best months to plant each crop',CH.calendar())}</div>`,after(){
     const draw=q=>{const f=Object.entries(CROPS).filter(([k,c])=>c.name.toLowerCase().includes(q.toLowerCase()));
       $('#croplist').innerHTML=f.length?f.map(([k,c])=>`<button class="crop" data-go="/crop/${k}"><div class="row"><h4>${c.name}</h4><span class="pill sm">${c.water}</span></div><p>Ideal planting: ${c.plant}</p><p style="margin-top:4px">Days to harvest: ${c.days}</p></button>`).join(''):'<p class="sub">No crops match your search.</p>'};
@@ -804,11 +837,31 @@ V['/crop']=k=>{const c=CROPS[k];if(!c)return V['/crops']();return{title:`${c.nam
     <div class="mt"><div class="kv"><small>Ideal planting</small><b>${c.plant}</b></div>
     <div class="kv"><small>Days to harvest</small><b>${c.days}</b></div>
     <div class="kv"><small>Soil</small><b>${c.soil}</b></div>
-    <div class="kv" style="margin:0"><small>Care tips</small><b style="font-weight:500">${c.tips}</b></div></div></div>
-  <div class="grid g2 mt">${cc('Growth stages','Typical days in each stage',stagesHTML(k))}${cc('Water needs by stage','Relative need (%)',chart(lineChart({labels:CROPX[k].stages.map(s=>s[0]),series:[{name:'Water need (%)',color:'#3b82c4',data:CROPX[k].water,area:true}],fmt:v=>v+'%',unit:'%',legend:false,lp:60,h:190,label:'Water need by stage'})))}</div>
+    <div class="kv" style="margin:0"><small>Care tips</small><b style="font-weight:500">${c.tips}</b></div>${EXTRA.filter(([f])=>c[f]).map(([f,l])=>`<div class="kv" style="margin:12px 0 0"><small>${l}</small><b style="font-weight:500">${c[f]}</b></div>`).join('')}</div></div>
+  ${!CROPX[k].stages?'':`<div class="grid g2 mt">${cc('Growth stages','Typical days in each stage',stagesHTML(k))}${cc('Water needs by stage','Relative need (%)',chart(lineChart({labels:CROPX[k].stages.map(s=>s[0]),series:[{name:'Water need (%)',color:'#3b82c4',data:CROPX[k].water,area:true}],fmt:v=>v+'%',unit:'%',legend:false,lp:60,h:190,label:'Water need by stage'})))}</div>`}
   <div class="mt">${cc('Best months to plant '+c.name.toLowerCase(),'',CH.calendar([k]))}</div>
   <div class="mt"><button class="btn lg block" data-plant="${k}">Log planting for this crop</button></div>
+  ${c.custom?`<div class="mt"><button class="btn soft" data-delcrop="${k}">Delete this crop</button></div>`:''}
   <div class="mt"><button class="btn soft" data-go="/crops">← Back to crop guide</button></div>`}};
+
+V['/addcrop']=()=>({title:'Add crop',sub:'Add a crop and its details',html:`
+  <form id="cf" class="card">
+  ${[['name','Crop name','e.g. Eggplant','required maxlength="30"'],['plant','Ideal planting','e.g. Dry season','maxlength="60"'],['min','Days to harvest (from)','e.g. 70','type="number" min="1" max="1000"'],['max','Days to harvest (to)','e.g. 90','type="number" min="1" max="1000"'],['soil','Soil','e.g. Sandy loam','maxlength="60"']].map(([f,l,p,at])=>`<label class="l mt" for="f-${f}">${l}</label><input class="field" id="f-${f}" name="${f}" placeholder="${p}" ${at}>`).join('')}
+  <label class="l mt" for="f-level">Water need</label><select class="field" id="f-level" name="level"><option>Low</option><option selected>Medium</option><option>High</option></select>
+  <label class="l mt">Best planting months</label><div style="display:flex;flex-wrap:wrap;gap:4px 14px">${MONTHS.map((m,i)=>`<label style="min-height:32px"><input type="checkbox" name="month" value="${i}"> ${m}</label>`).join('')}</div>
+  ${[['tips','Care tips'],...EXTRA].map(([f,l])=>`<label class="l mt" for="f-${f}">${l}</label><textarea class="field" id="f-${f}" name="${f}" rows="2" maxlength="300"></textarea>`).join('')}
+  <div class="mt"><button class="btn lg block" type="submit">Save crop</button></div></form>
+  <div class="mt"><button class="btn soft" data-go="/crops">← Back to crop guide</button></div>`,after(){
+    const form=$('#cf');
+    form.addEventListener('submit',e=>{e.preventDefault();
+      const d=new FormData(form),x={id:'c'+Date.now(),months:d.getAll('month').map(Number)};
+      ['name','plant','soil','level','tips','watering','fertilizer','pests'].forEach(f=>x[f]=clean(d.get(f)));
+      const a=Number(d.get('min'))||0,b=Number(d.get('max'))||0;
+      x.min=Math.min(a||b,b||a);x.max=Math.max(a,b);
+      if(!x.name){toast('Enter a crop name');return}
+      if(Object.values(CROPS).some(c=>c.name.toLowerCase()===x.name.toLowerCase())){toast('That crop is already in the guide');return}
+      myCrops.push(x);store.set('crops',myCrops);regCrop(x);toast('Crop added');go('/crop/'+x.id)});
+  }});
 
 V['/records']=()=>({title:'Farm records',sub:'Your logged farm activities',html:`
   <button class="btn lg block" data-go="/add">+ Add activity</button>
@@ -858,27 +911,27 @@ V['/export']=()=>{const r=lastExport||REPORTS[0];return{title:'Report export',su
   <div class="mt" style="display:flex;gap:12px;flex-wrap:wrap"><button class="btn lg" data-redl>Download again</button><button class="btn lg soft" data-go="/reports">Back to reports</button></div>`}};
 
 V['/map']=()=>({title:'Farm map',sub:'Locate your registered plots',html:`
-  <label class="l" for="pq">Search farm plot</label>
-  <input class="field" id="pq" type="search" placeholder="Search plot…" autocomplete="off">
-  <div class="map mt-s"><svg viewBox="0 0 330 250" role="img" aria-label="Farm map preview" preserveAspectRatio="xMidYMid slice" style="max-height:340px;width:100%">
-    <rect width="330" height="250" fill="#dcebd2"/>
-    <rect x="0" y="112" width="328" height="16" rx="6" fill="#f4f0e4"/><rect x="112" y="0" width="15" height="250" rx="6" fill="#f4f0e4"/>
-    <rect x="248" y="0" width="18" height="250" rx="6" fill="#a9d2ea"/>
-    <g id="plots">
-      <rect data-p="1" x="15" y="24" width="83" height="73" rx="8" fill="#9ccc84"/><rect data-p="2" x="143" y="23" width="88" height="75" rx="8" fill="#b9d97a"/>
-      <rect x="22" y="151" width="80" height="78" rx="8" fill="#8fc47b"/><rect data-p="3" x="143" y="151" width="88" height="78" rx="8" fill="#c6e09a"/>
-    </g>
-    <g font-size="9" font-weight="700" fill="#1a2e24"><text x="23" y="42">North plot</text><text x="153" y="42">East plot</text><text x="31" y="168">South plot</text></g>
-    ${[[1,60,71],[2,185,71],[3,61,197]].map(m=>`<g class="mk drop" data-m="${m[0]}" style="animation-delay:${.4+m[0]*.15}s"><circle class="pulse" cx="${m[1]}" cy="${m[2]}" r="13"/><circle cx="${m[1]}" cy="${m[2]}" r="13" fill="#0a6b47" stroke="#fff" stroke-width="2"/><text x="${m[1]}" y="${m[2]+4}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${m[0]}</text></g>`).join('')}
-    <circle cx="300" cy="26" r="14" fill="#fff"/><text x="300" y="31" text-anchor="middle" font-size="12" font-weight="700" fill="#0a6b47">N</text></svg></div>
-  <p class="sub mt-s" style="font-size:10px">Map preview · Sample layout</p>
+  <p class="sub">Estimated plot layout. Scroll to move around, tap an empty spot to add a plot, or tap a plot to remove it.</p>
+  <div class="map mt-s" id="mock" style="overflow:auto;height:320px"><svg id="mocksvg" width="800" height="600" viewBox="0 0 800 600" style="width:800px;height:600px;max-width:none;cursor:crosshair" role="img" aria-label="Mock farm map"></svg></div>
+  <div class="mt-s"><button class="btn soft" id="mockreset">Reset layout</button></div>
   <h3 class="sec" style="font-size:13px">Registered plots</h3><div id="plotlist"></div>
-  <div class="grid g2 mt">${cc('Plot area','Hectares per plot',chart(donut({items:[{label:'North Plot',value:1.2,color:'#0a6b47'},{label:'River Plot',value:2.0,color:'#3b82c4'},{label:'Garden Plot',value:0.4,color:'#e0a526'}],center:'3.6',sub:'hectares',unit:'ha',label:'Plot area'})))}${cc('Soil moisture by plot','Current reading (%)',hbar([{label:'North Plot',value:58},{label:'River Plot',value:74},{label:'Garden Plot',value:49,color:'#e0a526'}],{max:100,name:'Moisture',fmt:v=>v+'%'}))}</div>`,after(){
-    const draw=q=>{const f=PLOTS.filter(p=>p.name.toLowerCase().includes(q.toLowerCase()));
-      $('#plotlist').innerHTML=f.length?f.map(p=>`<button class="plot" data-pick="${p.n}"><span class="n">${p.n}</span><div><b>${p.name}</b><span>${p.sub}</span></div><span class="go">Select</span></button>`).join(''):'<p class="sub">No plots found.</p>'};
-    draw('');$('#pq').addEventListener('input',e=>draw(e.target.value));
-    const sel=n=>{document.querySelectorAll('#plots [data-p]').forEach(r=>r.setAttribute('stroke',r.dataset.p==n?'#0a6b47':'none'));document.querySelectorAll('#plots [data-p]').forEach(r=>r.setAttribute('stroke-width',3))};
-    $('#view').onclick=e=>{const m=e.target.closest('[data-m],[data-pick]');if(m){const n=m.dataset.m||m.dataset.pick;sel(n);toast(PLOTS[n-1].name+' selected')}};}});
+  <div class="grid g2 mt">${(()=>{const L=marks.filter(p=>p.ha),tot=+L.reduce((t,p)=>t+p.ha,0).toFixed(2),col=['#0a6b47','#3b82c4','#e0a526','#7c5cbf','#d9534f','#22b57c'];return cc('Plot area','Hectares per plot',L.length?chart(donut({items:L.map((p,i)=>({label:p.name,value:p.ha,color:col[i%col.length]})),center:String(tot),sub:'hectares',unit:'ha',label:'Plot area'})):'<p class="sub">No plot areas yet.</p>')})()}${(()=>{const L=marks.filter(p=>BASE[p.name]);return cc('Soil moisture by plot','Sample data (%)',L.length?hbar(L.map(p=>({label:p.name,value:BASE[p.name][2]})),{max:100,name:'Moisture',fmt:v=>v+'%'}):'<p class="sub">No readings for these plots.</p>')})()}</div>`,after(){
+    $('#plotlist').innerHTML=PLOTS.map((p,i)=>`<div class="plot"><span class="n">${p.n}</span><div><b>${p.name}</b><span>${p.sub}</span></div><button class="btn soft" style="margin-left:auto" data-find="${i}">Find</button><button class="btn soft" data-drop="${i}">Delete</button></div>`).join('')+'<button class="btn lg block" id="addplot">+ Add plot</button>';
+    const box=$('#mock'),svg=$('#mocksvg');
+    let picked='';
+    const draw=()=>{svg.innerHTML=`<defs><pattern id="mg" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#c5dcbb"/></pattern></defs><rect width="800" height="600" fill="#dcebd2"/><rect width="800" height="600" fill="url(#mg)"/><rect y="176" width="800" height="16" fill="#f4f0e4"/><rect x="640" width="24" height="600" fill="#a9d2ea"/>`+
+      marks.map((p,i)=>`<g data-i="${i}" style="cursor:pointer"><rect x="${p.x-55}" y="${p.y-40}" width="110" height="80" rx="8" fill="#9ccc84" stroke="${p.name===picked?'#0a6b47':'#fff'}" stroke-width="${p.name===picked?4:2}"/><text x="${p.x}" y="${p.y+4}" text-anchor="middle" font-size="12" font-weight="700" fill="#1a2e24">${esc(p.name)}</text><text x="${p.x}" y="${p.y+22}" text-anchor="middle" font-size="10" fill="#1a2e24">${esc(p.crop||'')}</text></g>`).join('')};
+    draw();
+    svg.addEventListener('click',e=>{const g=e.target.closest('[data-i]');
+      if(g){removePlot(+g.dataset.i);return}
+      const r=svg.getBoundingClientRect();addPlot(Math.round(e.clientX-r.left),Math.round(e.clientY-r.top))});
+    $('#mockreset').addEventListener('click',()=>{if(confirm('Reset to the sample layout?')){marks=samplePlots().map(fillPlot);savePlots()}});
+    $('#addplot').addEventListener('click',()=>addPlot());
+    $('#plotlist').addEventListener('click',e=>{
+      const d=e.target.closest('[data-drop]');if(d){removePlot(+d.dataset.drop);return}
+      const f=e.target.closest('[data-find]');if(!f)return;
+      const p=marks[+f.dataset.find];picked=p.name;draw();box.scrollTo({left:p.x-box.clientWidth/2,top:p.y-160,behavior:'smooth'});box.scrollIntoView({block:'nearest'})});
+  }});
 
 V['/admin']=()=>({title:'Administration',sub:'Manage farm data and settings',html:`
   <h2 style="font-size:17px">Admin overview</h2><p class="sub" style="margin-bottom:16px">Sample statistics for the prototype</p>
@@ -891,11 +944,12 @@ V['/admin']=()=>({title:'Administration',sub:'Manage farm data and settings',htm
 
 
 /* ---------- AI assistant ---------- */
-let ai=Object.assign({key:'',model:'claude-haiku-5-5',proxy:''},store.get('ai',{}));
+let ai={key:store.get('ai',{}).key||''};
+if(ai.key.startsWith('sk-ant-'))ai.key=''; // old Anthropic key, not usable with Gemini
 let chat={msgs:store.get('chat',[]),busy:false,ctrl:null,stop:false};
 const SUGS=['Should I plant corn this weekend?','When should I irrigate this week?','How do I protect crops from heavy rain?','Summarize my recent farm activities','Tell me about rice'];
 const WELCOME='Hello! I’m your farm assistant 🌱\n\nAsk me about **planting**, **watering**, **weather**, **alerts** or your **farm records**.';
-const aiLive=()=>!!(ai.key||ai.proxy);
+const aiLive=()=>true; // the server's key.php is the fallback
 const persist=()=>store.set('chat',chat.msgs.slice(-40));
 
 function md(s){
@@ -913,7 +967,7 @@ function md(s){
 }
 
 function systemPrompt(){
-  const data={crops:CROPS,weather:{now:'29°C partly cloudy, humidity 78%',forecast:FORECAST.map(f=>({day:f[0],tempC:f[1],rainChancePct:f[2]})),weeklyRainfallMm:RAIN},
+  const data={crops:CROPS,weather:{now:WX.temp+'°C '+WX.desc+', humidity '+WX.hum+'%'+(WX.live?'':' (sample)'),forecast:FORECAST.map(f=>({day:f[0],tempC:f[1],rainChancePct:f[2]})),weeklyRainfallMm:RAIN},
     alerts:ALERTS.map(a=>({type:a.type,title:a.title,detail:a.long})),
     plots:PLOTS.map(x=>x.name+' – '+x.sub),recentActivities:records.slice(0,10),
     upcoming:['Rice · Irrigation – tomorrow – North plot','Corn · Fertilizing – Friday – River plot','Banana · Inspection – Saturday – East plot']};
@@ -936,7 +990,7 @@ function localAnswer(q){
   if(has('irrigat','water','dry'))return '**Irrigation advice**\n- Skip watering **Friday and Saturday** – rain will cover it.\n- Rain is expected in about 18 hours, so you can save water today.\n- Check drainage so fields don’t stay flooded after the rain.';
   if(has('fertiliz','fertilis'))return '**Fertilizer advice**\n- Avoid applying fertilizer before heavy rain – it washes away and is wasted.\n- Your corn fertilizing is planned for Friday (River plot). Consider moving it to **Sunday or Monday**.\n- For exact amounts, ask your local agriculture officer.';
   if(has('protect','typhoon','storm','wind','flood','drain','heavy rain'))return '**Before heavy rain and strong winds (Saturday)**\n- Clear drainage canals and check field edges.\n- Secure or support young plants and banana stalks.\n- Delay planting and fertilizing.\n- Harvest ripe produce early if you can.\n- Keep tools and inputs in a dry place.';
-  if(has('forecast','weather','temperature','rain','hot','humid'))return `**Weather (sample data)**\nNow: 29°C, partly cloudy, humidity 78%.\n${FORECAST.map(f=>`- ${f[0]}: ${f[1]}°C, ${f[2]}% chance of rain`).join('\n')}\n\nRain is heaviest on **Saturday**. Plan field work around it.`;
+  if(has('forecast','weather','temperature','rain','hot','humid'))return `**Weather${WX.live?'':' (sample data)'}**\nNow: ${WX.temp}°C, ${WX.desc}, humidity ${WX.hum}%.\n${FORECAST.map(f=>`- ${f[0]}: ${f[1]}°C, ${f[2]}% chance of rain`).join('\n')}\n\nRain is heaviest on **Saturday**. Plan field work around it.`;
   if(has('alert','warning','notif'))return '**Active alerts**\n'+ALERTS.map(a=>`- **${a.title}** (${a.type.toLowerCase()}, ${a.when}) – ${a.short}`).join('\n');
   if(has('record','activit','logged','summar','history','done'))return `**Your recent activities** (${records.length} records)\n`+records.slice(0,6).map(r=>`- ${r.title} · ${r.plot} · ${r.date}`).join('\n')+'\n\nUse **Add activity** in Farm records to log more.';
   if(crop)return `**${crop.name}**\n- Water needs: ${crop.water}\n- Ideal planting: ${crop.plant}\n- Days to harvest: ${crop.days}\n- Soil: ${crop.soil}\n- Care tips: ${crop.tips}`;
@@ -945,27 +999,13 @@ function localAnswer(q){
   return 'I can help with **planting**, **irrigation**, **fertilizer**, **weather**, **alerts**, **crop guides** and **your records**. Try one of the suggestions below.\n\n_Tip: add an API key in ⚙ settings to unlock full AI answers._';
 }
 
-async function streamClaude(msgs,onText,signal){
-  const url=ai.proxy||'https://api.anthropic.com/v1/messages';
-  const headers={'content-type':'application/json'};
-  if(!ai.proxy){headers['x-api-key']=ai.key;headers['anthropic-version']='2023-06-01';headers['anthropic-dangerous-direct-browser-access']='true'}
-  const res=await fetch(url,{method:'POST',headers,signal,body:JSON.stringify({model:ai.model,max_tokens:800,system:systemPrompt(),stream:true,messages:msgs})});
-  if(!res.ok){let m='';try{m=(await res.json()).error.message}catch(e){}throw new Error(m||('HTTP '+res.status))}
-  if((res.headers.get('content-type')||'').includes('application/json')){
-    const j=await res.json();const t=j.reply||(j.content&&j.content[0]&&j.content[0].text)||'';onText(t);return t}
-  const rd=res.body.getReader(),dec=new TextDecoder();let buf='',full='';
-  for(;;){
-    const {done,value}=await rd.read();if(done)break;
-    buf+=dec.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop();
-    for(const ln of lines){
-      if(!ln.startsWith('data:'))continue;const d=ln.slice(5).trim();if(!d||d==='[DONE]')continue;
-      try{const j=JSON.parse(d);
-        if(j.type==='content_block_delta'&&j.delta&&j.delta.text){full+=j.delta.text;onText(full)}
-        else if(j.type==='error')throw new Error(j.error&&j.error.message||'Stream error');
-      }catch(e){if(e.message&&!(e instanceof SyntaxError))throw e}
-    }
-  }
-  return full;
+async function askGemini(system,messages,signal){
+  const headers={'content-type':'application/json','X-CSRF-Token':csrf};
+  if(ai.key)headers['X-Gemini-Key']=ai.key;
+  const res=await fetch('api/index.php?r=ai',{method:'POST',headers,signal,body:JSON.stringify({system,messages})});
+  const j=await res.json().catch(()=>({}));
+  if(!res.ok||!j.reply)throw new Error((j.error&&(j.error.message||j.error))||('HTTP '+res.status));
+  return j.reply;
 }
 
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -994,17 +1034,14 @@ async function sendChat(text){
   if(aiLive()&&navigator.onLine){
     chat.ctrl=new AbortController();
     try{
-      reply=await streamClaude(hist,t=>{
-        reply=t;
-        if(!el){typing.remove();el=addMsg('bot',t,true)}
-        else if(el.isConnected){el.querySelector('.bub').innerHTML=md(t);el.querySelector('.bub').classList.add('cur');scrollDown()}
-      },chat.ctrl.signal);
+      reply=await askGemini(systemPrompt(),hist,chat.ctrl.signal);
+      typing.remove();el=addMsg('bot',reply,true);
       if(!reply)throw new Error('Empty reply');
     }catch(e){if(e.name==='AbortError'){reply=reply||'(stopped)'}else{err=e;reply=''}}
     if(el&&el.isConnected){const b=el.querySelector('.bub');b.classList.remove('cur');b.innerHTML=md(reply)}
   }
   if(!reply){            // offline helper (no key, offline, or API error)
-    reply=localAnswer(text)+(err?`\n\n_Claude couldn’t be reached (${err.message}). Showing the offline helper._`:'');
+    reply=localAnswer(text)+(err?`\n\n_Gemini couldn’t be reached (${err.message}). Showing the offline helper._`:'');
     await sleep(450);typing.remove();el=addMsg('bot','',true);
     const words=reply.split(/(\s+)/);let acc='';
     for(let i=0;i<words.length&&!chat.stop;i++){acc+=words[i];if(el.isConnected)el.querySelector('.bub').innerHTML=md(acc);if(i%3===0){scrollDown();await sleep(22)}}
@@ -1017,7 +1054,7 @@ async function sendChat(text){
 }
 function chatStatus(){
   const live=aiLive()&&navigator.onLine,s=$('#cstat');if(!s)return;
-  s.innerHTML=`<i class="dot${live?'':' off'}"></i>${live?'Claude · online':aiLive()?'Offline · helper mode':'Built-in helper · add a key for full AI'}`;
+  s.innerHTML=`<i class="dot${live?'':' off'}"></i>${live?'AI · online':aiLive()?'Offline · helper mode':'Built-in helper · add a key for full AI'}`;
 }
 V['/assistant']=()=>({title:'AI assistant',sub:'Ask anything about your crops, weather and farm work',html:`
   <div class="chatbox">
@@ -1030,11 +1067,9 @@ V['/assistant']=()=>({title:'AI assistant',sub:'Ask anything about your crops, w
       <button class="send" id="csend" type="button" aria-label="Send">➤</button></div>
   </div>
   <dialog class="dlg" id="aiset"><h3>AI assistant settings</h3>
-    <p class="sub">Connect Claude for full answers. Without it, the built-in helper answers from your farm data.</p>
-    <label class="l" for="k">Anthropic API key</label><input class="field" id="k" type="password" placeholder="sk-ant-…" autocomplete="off">
-    <label class="l" for="mdl">Model</label><input class="field" id="mdl" placeholder="claude-haiku-5-5">
-    <label class="l" for="px">Proxy URL (optional)</label><input class="field" id="px" type="url" placeholder="https://your-server.com/api/chat">
-    <div class="note mt-s" style="font-size:12px">The key is stored only in this browser. For a public site, use a proxy URL instead so the key never reaches users’ devices – it receives the same request as the Anthropic Messages API.</div>
+    <p class="sub">Add your Gemini key, or leave it empty to use the server’s key.</p>
+    <label class="l" for="k">Gemini API key</label><input class="field" id="k" type="password" placeholder="Paste your Gemini key" autocomplete="off">
+    <div class="note mt-s" style="font-size:12px">The key is saved in this browser and sent to your PHP server, which calls Gemini.</div>
     <div class="acts"><button class="btn lg" id="ksave" type="button">Save</button><button class="btn lg soft" id="kcancel" type="button">Cancel</button><button class="btn lg soft" id="kclear" type="button" style="margin-left:auto">Remove key</button></div></dialog>`,
   after(){
     const m=$('#msgs');
@@ -1048,10 +1083,10 @@ V['/assistant']=()=>({title:'AI assistant',sub:'Ask anything about your crops, w
     $('#sugs').onclick=e=>{const b=e.target.closest('button');if(b)sendChat(b.textContent)};
     $('#cclr').onclick=()=>{if(confirm('Clear this conversation?')){chat.msgs=[];persist();m.innerHTML='';addMsg('bot',WELCOME);toast('Chat cleared')}};
     const dlg=$('#aiset');
-    $('#cset').onclick=()=>{$('#k').value=ai.key;$('#mdl').value=ai.model;$('#px').value=ai.proxy;dlg.showModal()};
+    $('#cset').onclick=()=>{$('#k').value=ai.key;dlg.showModal()};
     $('#kcancel').onclick=()=>dlg.close();
-    $('#ksave').onclick=()=>{ai={key:$('#k').value.trim(),model:$('#mdl').value.trim()||'claude-haiku-5-5',proxy:$('#px').value.trim()};store.set('ai',ai);dlg.close();chatStatus();toast(aiLive()?'Claude connected':'Using built-in helper')};
-    $('#kclear').onclick=()=>{ai.key='';ai.proxy='';store.set('ai',ai);$('#k').value='';$('#px').value='';chatStatus();toast('Key removed')};
+    $('#ksave').onclick=()=>{ai={key:$('#k').value.trim()};store.set('ai',ai);dlg.close();chatStatus();toast(ai.key?'Gemini key saved':'Using the server key')};
+    $('#kclear').onclick=()=>{ai={key:''};store.set('ai',ai);$('#k').value='';chatStatus();toast('Key removed')};
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition,mic=$('#mic');
     if(SR){mic.hidden=false;let rec=null;
       mic.onclick=()=>{
@@ -1064,6 +1099,74 @@ V['/assistant']=()=>({title:'AI assistant',sub:'Ask anything about your crops, w
     if(!matchMedia('(pointer:coarse)').matches)inp.focus({preventScroll:true});
   }});
 addEventListener('online',chatStatus);addEventListener('offline',chatStatus);
+
+/* ---------- weather and map API keys ---------- */
+let keys=Object.assign({lat:8.95,lon:125.54},store.get('keys',{}));
+let WX={temp:29,desc:'Partly cloudy',hum:78,wind:14,live:false};
+// Backup source: Open-Meteo needs no key and is called straight from the browser
+async function openMeteo(){
+  const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+keys.lat+'&longitude='+keys.lon+'&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&daily=temperature_2m_max,precipitation_probability_max&forecast_days=4&timezone=auto',{signal:AbortSignal.timeout(10000)});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const d=await r.json(),c=d.current,k=c.weather_code;
+  const desc=k===0?'Clear':k<=2?'Partly cloudy':k===3?'Cloudy':k<=48?'Fog':k<=67?'Rain':k<=77?'Snow':k<=82?'Rain showers':k<=86?'Snow showers':'Thunderstorm';
+  return{source:'Open-Meteo',temp:c.temperature_2m,desc,hum:c.relative_humidity_2m,wind:c.wind_speed_10m,
+    days:d.daily.time.map((t,i)=>[t,d.daily.temperature_2m_max[i],d.daily.precipitation_probability_max[i]])};
+}
+async function weatherApi(){
+  const d=await api('r=forecast&lat='+keys.lat+'&lon='+keys.lon),c=d.current;
+  return{source:'WeatherAPI.com',temp:c.temp_c,desc:c.condition.text,hum:c.humidity,wind:c.wind_kph,
+    days:d.days.map(x=>[x.date,x.day.maxtemp_c,x.day.daily_chance_of_rain])};
+}
+async function loadWeather(){
+  try{
+    const w=await weatherApi().catch(openMeteo);
+    FORECAST.splice(0,FORECAST.length,...w.days.map(([t,max,rain])=>[new Date(t+'T00:00').toLocaleDateString('en-US',{weekday:'short'}),Math.round(max),Number(rain)]));
+    WX={temp:Math.round(w.temp),desc:clean(w.desc),hum:w.hum,wind:Math.round(w.wind),live:true,source:w.source,at:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})};
+    if(location.hash==='#/weather')route();
+  }catch(e){toast('Could not load live weather')}
+}
+function keyCard(type,title){
+  return `<form class="card mt" id="keyf"><h2>${title}</h2>${[['lat','Farm latitude','number'],['lon','Farm longitude','number']].map(([f,l,t])=>`<label class="l mt" for="k-${f}">${l}</label><input class="field" id="k-${f}" name="${f}" type="${t}" step="any" value="${esc(keys[f])}" autocomplete="off">`).join('')}<div class="mt"><button class="btn lg" type="submit">Save</button></div></form>`;
+}
+function bindKeys(){
+  $('#keyf').addEventListener('submit',e=>{e.preventDefault();
+    new FormData(e.target).forEach((v,k)=>keys[k]=k==='lat'||k==='lon'?(v===''?keys[k]:Number(v)):v.trim());
+    store.set('keys',keys);location.reload()});
+}
+let farmMap;
+function showMap(){
+  const el=$('#gmap');if(!el||!window.L)return;
+  if(farmMap)farmMap.remove();
+  const pos=[keys.lat,keys.lon];
+  farmMap=L.map(el).setView(pos,15);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(farmMap);
+  const pin=L.marker(pos,{draggable:true}).addTo(farmMap).bindPopup('My farm').openPopup();
+  const set=p=>{const w=p.wrap();keys.lat=+w.lat.toFixed(5);keys.lon=+w.lng.toFixed(5);store.set('keys',keys);pin.setLatLng(p);
+    if($('#k-lat')){$('#k-lat').value=keys.lat;$('#k-lon').value=keys.lon}
+    toast('Farm location saved');loadWeather()};
+  farmMap.on('click',e=>set(e.latlng));
+  pin.on('dragend',()=>set(pin.getLatLng()));
+}
+function loadLeaflet(){
+  if(window.L){showMap();return}
+  if($('#ljs'))return;
+  const base='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/';
+  const c=document.createElement('link');c.rel='stylesheet';c.href=base+'leaflet.min.css';
+  const j=document.createElement('script');j.id='ljs';j.src=base+'leaflet.min.js';
+  j.onerror=()=>{j.remove();toast('Could not load the map. Check your connection.')};
+  c.onload=c.onerror=()=>document.head.appendChild(j);
+  j.onload=showMap;
+  document.head.appendChild(c);
+}
+[['/weather','weather','Farm location'],['/map','maps','Farm location']].forEach(([path,type,title])=>{
+  const view=V[path];
+  V[path]=arg=>{const o=view(arg),after=o.after;
+    o.html+=keyCard(type,title);
+    if(type==='maps')o.html='<p class="sub" style="margin-bottom:8px">Tap the map or drag the pin to set your farm location.</p><div id="gmap" style="height:340px;border-radius:12px;margin-bottom:20px;position:relative;z-index:0"></div>'+o.html;
+    o.after=()=>{if(after)after();bindKeys();
+      if(type==='maps')loadLeaflet()};
+    return o};
+});
 
 /* ---------- router ---------- */
 function route(){
@@ -1080,7 +1183,7 @@ function route(){
   $('#badge').textContent='My farm · '+(base==='/'?'Farm dashboard':out.title);
   const v=$('#view');v.style.animation='none';void v.offsetWidth;v.style.animation='';
   v.innerHTML=out.html;
-  const activeBase={'/crop':'/crops','/alert':'/alerts','/add':'/records','/export':'/reports'}[base]||base;
+  const activeBase={'/crop':'/crops','/alert':'/alerts','/add':'/records','/addcrop':'/crops','/export':'/reports'}[base]||base;
   $('#nav').innerHTML=NAV.map(n=>`<a href="#${n[0]}" class="${n[0]===activeBase?'on':''}" ${n[0]===activeBase?'aria-current="page"':''}>${n[1]}</a>`).join('');
   if(out.after)out.after();
   mountCharts();
@@ -1105,6 +1208,7 @@ function download(r){
 document.addEventListener('click',e=>{
   const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go);return}
   const p=e.target.closest('[data-plant]');if(p){const c=CROPS[p.dataset.plant];draft={type:'Planting',plot:'North plot',note:c.name};go('/add');return}
+  const dc=e.target.closest('[data-delcrop]');if(dc){const k=dc.dataset.delcrop;if(confirm('Delete "'+CROPS[k].name+'"?')){myCrops=myCrops.filter(c=>c.id!==k);store.set('crops',myCrops);delete CROPS[k];delete CROPX[k];go('/crops')}return}
   const x=e.target.closest('[data-export]');if(x){lastExport=REPORTS.find(r=>r.id===x.dataset.export);download(lastExport);go('/export');return}
   if(e.target.closest('[data-redl]')&&lastExport){download(lastExport);toast('Download started')}
 });
@@ -1133,7 +1237,7 @@ document.addEventListener('click',async e=>{
   }catch(err){toast('Could not save the change. Check your connection.')}
 });
 route();
-api('r=session').then(async s=>{csrf=s.csrf;draft.plot=s.last_plot;await loadRecords();route()}).catch(()=>toast('Offline: showing saved records'));
+api('r=session').then(async s=>{csrf=s.csrf;loadWeather();draft.plot=s.last_plot;await loadRecords();route()}).catch(()=>{toast('Offline: showing saved records');if(!WX.live)loadWeather()});
 })();
 </script>
 </body>

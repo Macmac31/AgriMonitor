@@ -22,6 +22,30 @@ try {
   $bySession = hash_equals($_SESSION['csrf'], $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
   if (!$byKey && !$bySession) out(['error' => 'Unauthorized'], 401);
 
+  // AI proxy: uses the key from settings, else the server's key
+  if ($r === 'ai' && $m === 'POST') {
+    $gkey = trim((string)($_SERVER['HTTP_X_GEMINI_KEY'] ?? ''));
+    if ($gkey !== '' && !preg_match('/^[A-Za-z0-9._\-]{20,200}$/', $gkey)) out(['error' => ['message' => 'That Gemini key looks wrong']], 400);
+    if ($gkey === '') $gkey = is_file(__DIR__ . '/key.php') ? require __DIR__ . '/key.php' : getenv('GEMINI_API_KEY');
+    if (!$gkey) out(['error' => ['message' => 'AI key missing on server']], 500);
+    $contents = array_map(fn($x) => ['role' => ($x['role'] ?? '') === 'assistant' ? 'model' : 'user', 'parts' => [['text' => (string)($x['content'] ?? '')]]], $in['messages'] ?? []);
+    $body = ['contents' => $contents, 'systemInstruction' => ['parts' => [['text' => (string)($in['system'] ?? '')]]], 'generationConfig' => ['maxOutputTokens' => 4096]];
+    $raw = @file_get_contents('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent', false, stream_context_create(['http' => [
+      'method' => 'POST', 'header' => "Content-Type: application/json\r\nx-goog-api-key: $gkey", 'content' => json_encode($body), 'timeout' => 28, 'ignore_errors' => true]]));
+    $d = json_decode($raw ?: '', true);
+    $text = implode('', array_column($d['candidates'][0]['content']['parts'] ?? [], 'text'));
+    if ($text === '') out(['error' => ['message' => $d['error']['message'] ?? 'No answer from AI service']], 502);
+    out(['reply' => $text]);
+  }
+  // Live forecast from WeatherAPI.com: the key stays on the server
+  if ($r === 'forecast') {
+    $wkey = is_file(__DIR__ . '/weather_key.php') ? require __DIR__ . '/weather_key.php' : getenv('WEATHER_API_KEY');
+    $q = (float)($_GET['lat'] ?? 8.95) . ',' . (float)($_GET['lon'] ?? 125.54);
+    $raw = @file_get_contents('https://api.weatherapi.com/v1/forecast.json?days=4&key=' . urlencode((string)$wkey) . '&q=' . urlencode($q), false, stream_context_create(['http' => ['timeout' => 8, 'ignore_errors' => true]]));
+    $d = json_decode($raw ?: '', true);
+    if (!isset($d['current'], $d['forecast'])) out(['error' => $d['error']['message'] ?? 'Weather service unavailable'], 502);
+    out(['current' => $d['current'], 'days' => $d['forecast']['forecastday']]);
+  }
   if ($r === 'weather') out((new OpenMeteoAdapter)->today());
   if ($r === 'report') out(ReportFactory::make($_GET['kind'] ?? 'type')->data());
   if ($r !== 'activities') out(['error' => 'Not found'], 404);
