@@ -463,6 +463,15 @@ const store={
 let records=store.get('records',SEED);
 let draft={type:'Planting',plot:'North plot',note:''};
 let lastExport=null;
+let csrf='';
+async function api(q,method='GET',body){
+  const r=await fetch('api/index.php?'+q,{method,headers:{'X-CSRF-Token':csrf,'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+  if(!r.ok)throw new Error(r.status);return r.json();
+}
+async function loadRecords(){
+  records=(await api('r=activities')).map(a=>({id:a.id,title:a.title,plot:a.plot,type:a.type,date:new Date(a.activity_date+'T00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})}));
+  store.set('records',records);
+}
 
 /* ---------- helpers ---------- */
 const $=s=>document.querySelector(s);
@@ -805,7 +814,7 @@ V['/records']=()=>({title:'Farm records',sub:'Your logged farm activities',html:
   <button class="btn lg block" data-go="/add">+ Add activity</button>
   <div class="grid g2 mt">${cc('Activities by type','From your records',CH.recType())}${cc('Activities by plot','From your records',CH.recPlot())}</div>
   <div class="mt">${cc('Monthly activity trend','Tasks recorded per month',CH.monthly())}</div>
-  <div class="mt">${records.map(r=>`<div class="rec"><div><b>${esc(r.title)}</b><span>${esc(r.plot)}</span></div><span>${esc(r.date)}</span></div>`).join('')||'<p class="sub">No activities yet.</p>'}</div>`});
+  <div class="mt">${records.map(r=>`<div class="rec"><div><b>${esc(r.title)}</b><span>${esc(r.plot)}</span></div><span>${esc(r.date)}${r.id?` <button data-edit="${r.id}" style="min-height:44px;padding:0 12px">✏️ Edit</button> <button data-del="${r.id}" style="min-height:44px;padding:0 12px">🗑️ Delete</button>`:''}</span></div>`).join('')||'<p class="sub">No activities yet.</p>'}</div>`});
 
 V['/add']=()=>({title:'Add activity',sub:'Record planting, irrigation, fertilizer or harvest',html:`
   <form id="af" novalidate>
@@ -821,8 +830,9 @@ V['/add']=()=>({title:'Add activity',sub:'Record planting, irrigation, fertilize
     $('#af').addEventListener('submit',e=>{e.preventDefault();
       const n=draft.note.trim(),t=draft.type;
       const title=t==='Planting'?'Planted '+(n||'crop').toLowerCase():t==='Irrigation'?'Irrigated '+(n||'field').toLowerCase():t==='Harvest'?'Harvested '+(n||'crop').toLowerCase():'Applied fertilizer'+(n?' · '+n:'');
-      records=[{title:title.charAt(0).toUpperCase()+title.slice(1),plot:draft.plot,date:todayStr()},...records];store.set('records',records);
-      draft={type:'Planting',plot:'North plot',note:''};toast('Activity saved');go('/records')})}});
+      const t=title.charAt(0).toUpperCase()+title.slice(1);
+      api('r=activities','POST',{title:t,plot:draft.plot,type:typeOf(t)}).then(async()=>{await loadRecords();route();toast('Saved to database')}).catch(()=>toast('Not saved. Check your connection and try again.'));
+      draft={type:'Planting',plot:draft.plot,note:''};go('/records')})}});
 
 V['/alerts']=()=>({title:'Alerts',sub:'Weather warnings, reminders and tips',html:`<div class="grid g2" style="margin-bottom:20px">${cc('Alerts by type','Last 30 days · Sample data',CH.alertsType())}${cc('Alerts this week','Number of alerts per day',CH.alertsWeek())}</div>`+ALERTS.map(a=>`
   <button class="al ${a.type}" data-go="/alert/${a.id}"><div class="meta"><span class="${alertCls(a.type)}">${a.type}</span><span>${a.when}</span></div><h4>${a.title}</h4><p>${a.short}</p></button>`).join('')});
@@ -1113,7 +1123,17 @@ if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostn
   addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
 
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-edit],[data-del]');if(!b)return;
+  const r=records.find(x=>x.id==(b.dataset.edit||b.dataset.del));
+  try{
+    if(b.dataset.del){if(!confirm('Delete "'+r.title+'"?'))return;await api('r=activities&id='+r.id,'DELETE')}
+    else{const t=prompt('Edit activity',r.title);if(!t)return;await api('r=activities&id='+r.id,'PUT',{title:t,plot:r.plot,type:typeOf(t)})}
+    await loadRecords();route();
+  }catch(err){toast('Could not save the change. Check your connection.')}
+});
 route();
+api('r=session').then(async s=>{csrf=s.csrf;draft.plot=s.last_plot;await loadRecords();route()}).catch(()=>toast('Offline: showing saved records'));
 })();
 </script>
 </body>
