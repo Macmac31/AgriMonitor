@@ -830,8 +830,8 @@ V['/add']=()=>({title:'Add activity',sub:'Record planting, irrigation, fertilize
     $('#af').addEventListener('submit',e=>{e.preventDefault();
       const n=draft.note.trim(),t=draft.type;
       const title=t==='Planting'?'Planted '+(n||'crop').toLowerCase():t==='Irrigation'?'Irrigated '+(n||'field').toLowerCase():t==='Harvest'?'Harvested '+(n||'crop').toLowerCase():'Applied fertilizer'+(n?' · '+n:'');
-      const t=title.charAt(0).toUpperCase()+title.slice(1);
-      api('r=activities','POST',{title:t,plot:draft.plot,type:typeOf(t)}).then(async()=>{await loadRecords();route();toast('Saved to database')}).catch(()=>toast('Not saved. Check your connection and try again.'));
+      const label=title.charAt(0).toUpperCase()+title.slice(1);
+      api('r=activities','POST',{title:label,plot:draft.plot,type:typeOf(label)}).then(async()=>{await loadRecords();route();toast('Saved to database')}).catch(()=>toast('Not saved. Check your connection and try again.'));
       draft={type:'Planting',plot:draft.plot,note:''};go('/records')})}});
 
 V['/alerts']=()=>({title:'Alerts',sub:'Weather warnings, reminders and tips',html:`<div class="grid g2" style="margin-bottom:20px">${cc('Alerts by type','Last 30 days · Sample data',CH.alertsType())}${cc('Alerts this week','Number of alerts per day',CH.alertsWeek())}</div>`+ALERTS.map(a=>`
